@@ -495,6 +495,138 @@
         ],
         "type": "object"
       },
+      "EditJob": {
+        "properties": {
+          "count": {
+            "description": "Results asked for.",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it failed; empty unless state is failed.",
+            "type": "string"
+          },
+          "error_kind": {
+            "description": "key, billing, refused, busy, failed, photo, interrupted, or empty. refused means the service would not make that picture.",
+            "type": "string"
+          },
+          "failures": {
+            "description": "What went wrong with results that did not come, one line each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "made": {
+            "description": "The versions made so far, in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "model": {
+            "type": "string"
+          },
+          "parent_id": {
+            "description": "The version the edit starts from; every result is a child of it.",
+            "type": "string"
+          },
+          "photo_id": {
+            "type": "string"
+          },
+          "preset_id": {
+            "description": "The preset its prompt came from, or empty.",
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Whose key it used: yours, the shared one (counted), none needed; empty before it starts.",
+            "enum": [
+              "own",
+              "server",
+              "none",
+              ""
+            ],
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "done: at least one result came; failed: none did (error says why); cancelled: stopped before any.",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "stopping": {
+            "description": "Asked to stop: it ends after the result it is waiting for.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "created_at",
+          "error",
+          "error_kind",
+          "failures",
+          "finished_at",
+          "id",
+          "made",
+          "model",
+          "parent_id",
+          "photo_id",
+          "preset_id",
+          "prompt",
+          "provider",
+          "source",
+          "started_at",
+          "state",
+          "stopping"
+        ],
+        "type": "object"
+      },
+      "EditJobs": {
+        "properties": {
+          "edits": {
+            "description": "Newest first: the last 10, and any still running.",
+            "items": {
+              "$ref": "#/components/schemas/EditJob"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "type": "object"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -1393,6 +1525,33 @@
         },
         "type": "object"
       },
+      "PhotoAiEdit": {
+        "properties": {
+          "job": {
+            "description": "The edit that made it (edits_get); results of one request share it.",
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "preset_id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "model",
+          "prompt",
+          "provider"
+        ],
+        "type": "object"
+      },
       "PhotoSummary": {
         "properties": {
           "created_at": {
@@ -1448,6 +1607,16 @@
               }
             ]
           },
+          "ai": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoAiEdit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -1463,9 +1632,11 @@
             "type": "string"
           },
           "op": {
+            "description": "upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai).",
             "enum": [
               "upload",
-              "adjust"
+              "adjust",
+              "ai"
             ],
             "type": "string"
           },
@@ -1524,6 +1695,55 @@
           "id",
           "keys",
           "signs_in_owner"
+        ],
+        "type": "object"
+      },
+      "Preset": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "shared": {
+            "description": "On everyone's list, kept by the owner; false for one of your own.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "label",
+          "prompt",
+          "shared"
+        ],
+        "type": "object"
+      },
+      "Presets": {
+        "properties": {
+          "can_share": {
+            "description": "Whether you keep the shared list (you are the owner).",
+            "type": "boolean"
+          },
+          "presets": {
+            "description": "The shared ones, then yours, each oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/Preset"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_share",
+          "presets"
         ],
         "type": "object"
       },
@@ -9404,6 +9624,143 @@
       },
       "x-feature": "files"
     },
+    "/api/edits/{edit_id}": {
+      "get": {
+        "description": "Where an edit is: queued, running (made lists the results so far), or finished.",
+        "operationId": "get_api_edits_edit_id",
+        "parameters": [
+          {
+            "description": "The edit's id, from photos_edit or photos_edits.",
+            "in": "path",
+            "name": "edit_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditJob"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "An AI edit's progress",
+        "tags": [
+          "Edits"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/edits/{edit_id}/cancel": {
+      "post": {
+        "description": "A queued edit ends now. A running one stops after the result it is waiting for, and keeps the results it has; results it does not make are handed back to your allowance.",
+        "operationId": "post_api_edits_edit_id_cancel",
+        "parameters": [
+          {
+            "description": "The edit's id, from photos_edit or photos_edits.",
+            "in": "path",
+            "name": "edit_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditJob"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop an AI edit",
+        "tags": [
+          "Edits"
+        ]
+      },
+      "x-feature": "files"
+    },
     "/api/files": {
       "get": {
         "description": "Your uploaded files, a page at a time: id, name, type, size, state (uploading or ready) and when. next is the offset of the following page, or null on the last one.",
@@ -13536,6 +13893,223 @@
       },
       "x-feature": "api_keys"
     },
+    "/api/owner/presets": {
+      "post": {
+        "description": "A preset on everyone's list. Up to 50.",
+        "operationId": "post_api_owner_presets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "The button's words, 1-40 characters.",
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "description": "The prompt it fills in, 1-2000 characters.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "prompt"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add a shared preset",
+        "tags": [
+          "Presets"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/presets/{preset_id}/delete": {
+      "post": {
+        "description": "Takes it off everyone's list. It can be put back for a few minutes.",
+        "operationId": "post_api_owner_presets_preset_id_delete",
+        "parameters": [
+          {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Delete a shared preset",
+        "tags": [
+          "Presets"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/presets/{preset_id}/restore": {
+      "post": {
+        "description": "Undo for deleting a shared preset, within a few minutes of it.",
+        "operationId": "post_api_owner_presets_preset_id_restore",
+        "parameters": [
+          {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put back a shared preset",
+        "tags": [
+          "Presets"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/owner/settings": {
       "get": {
         "operationId": "get_api_owner_settings",
@@ -15275,6 +15849,180 @@
       },
       "x-feature": "files"
     },
+    "/api/photos/{photo_id}/edits": {
+      "get": {
+        "description": "The photo's latest AI edits, newest first: the last 10, plus any still queued or running.",
+        "operationId": "get_api_photos_photo_id_edits",
+        "parameters": [
+          {
+            "description": "The photo's id, from GET /api/photos (photos_list over MCP).",
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditJobs"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "A photo's recent AI edits",
+        "tags": [
+          "Edits"
+        ]
+      },
+      "post": {
+        "description": "Queue an AI edit of one version of a photo. It runs in the background: each result becomes a new version made from version_id as it arrives, and the first becomes the one the photo opens on. Ask GET /api/edits/{edit_id} for its progress. Edits on the shared keys count against your monthly allowance, one per result; results that fail are handed back.",
+        "operationId": "post_api_photos_photo_id_edits",
+        "parameters": [
+          {
+            "description": "The photo's id, from GET /api/photos (photos_list over MCP).",
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "default": 1,
+                    "description": "How many results to make side by side, each its own version.",
+                    "maximum": 4,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "One of that service's model ids.",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "preset_id": {
+                    "description": "The preset the prompt came from, to remember it; optional.",
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "description": "What to change, in plain words. PhotoCraft's fixes take none.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "provider": {
+                    "description": "A service id from GET /api/ai (ai_services).",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version_id": {
+                    "description": "The version to edit from (photos_get lists them).",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "model",
+                  "provider",
+                  "version_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditJob"
+                }
+              }
+            },
+            "description": "Created: queued"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Edit a photo with AI",
+        "tags": [
+          "Edits"
+        ]
+      },
+      "x-feature": "files"
+    },
     "/api/photos/{photo_id}/rename": {
       "post": {
         "description": "Give one of your photos a new title. Its versions keep theirs.",
@@ -15959,6 +16707,266 @@
       },
       "x-feature": "api_keys"
     },
+    "/api/presets": {
+      "get": {
+        "description": "The saved prompts offered beside the prompt box: the shared list, then your own.",
+        "operationId": "get_api_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Presets",
+        "tags": [
+          "Presets"
+        ]
+      },
+      "post": {
+        "description": "A prompt of yours to reuse with one tap. Up to 50.",
+        "operationId": "post_api_presets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "The button's words, 1-40 characters.",
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "description": "The prompt it fills in, 1-2000 characters.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "prompt"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Save a preset of your own",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}/delete": {
+      "post": {
+        "description": "It can be put back for a few minutes with the restore route.",
+        "operationId": "post_api_presets_preset_id_delete",
+        "parameters": [
+          {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a preset of your own",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}/restore": {
+      "post": {
+        "description": "Undo for deleting one of your presets, within a few minutes of it.",
+        "operationId": "post_api_presets_preset_id_restore",
+        "parameters": [
+          {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Presets"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Put back a deleted preset",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
     "/api/ready": {
       "get": {
         "operationId": "get_api_ready",
@@ -16260,7 +17268,13 @@
       "name": "AI services"
     },
     {
+      "name": "Edits"
+    },
+    {
       "name": "Photos"
+    },
+    {
+      "name": "Presets"
     }
   ]
 }

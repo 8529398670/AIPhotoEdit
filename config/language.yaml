@@ -124,6 +124,10 @@ fresh:
 undo:
   undone: "Undone:"
   ai_key_removed: "{service} key removed"
+  ai_edit: "AI edit"
+  kept_one: "kept one result"
+  preset_deleted: "preset {label} deleted"
+  preset_added: "preset {label} saved"
   ai_allowance: "allowance for {name}"
   ai_default: "default allowance"
   redone: "Redone:"
@@ -723,6 +727,63 @@ photo:
   save_version: "Save as new version"
   saving: "Saving: {percent}%"
   nothing_changed: "Nothing has changed yet."
+
+# The "Edit with AI" card on a photo's page (photo_edit.js), and how an AI
+# version is described there.
+edit:
+  heading: "Edit with AI"
+  provider_label: "Service"
+  model_label: "Model"
+  # Under the pickers: where the photo goes, whose key pays, what is left.
+  sends_to: "Your photo is sent to {who}."
+  sends_nowhere: "Runs here on the server: your photo goes nowhere."
+  uses_own: "Uses your own key."
+  uses_server: "Uses the shared key: {left} of {limit} AI edits left this month."
+  uses_server_unlimited: "Uses the shared key."
+  uses_none: ""
+  not_set_up: "{service} isn't set up yet."
+  set_up_link: "Add a key"
+  option_not_set_up: "{service} (not set up)"
+  presets_label: "Quick ideas"
+  presets_empty: "No saved prompts yet."
+  remove_preset: "Remove {label}"
+  prompt_label: "What should change?"
+  prompt_placeholder: "For example: make the lighting warmer and remove the cable on the wall. Keep everyone's faces the same."
+  prompt_not_needed: "This one needs no instructions."
+  chars: "{count} / 2000"
+  save_preset: "Save as a quick idea"
+  preset_label: "Name for the button"
+  preset_share: "Show it to everyone"
+  preset_save: "Save"
+  preset_needs_prompt: "Write the prompt first, then save it."
+  count_label: "Results"
+  count_one: "1 result"
+  count_many: "{count} to compare"
+  run: "Make it"
+  # Beside the button: which version the edit starts from.
+  from_version: "Starts from: {label}"
+  need_prompt: "Say what you'd like changed first."
+  # One line per edit that is running or just finished.
+  queued: "Waiting to start…"
+  running: "Working on it… {seconds}s"
+  running_some: "{made} of {count} ready… {seconds}s"
+  stopping: "Stopping after this result…"
+  done: "Done: {made} of {count} made."
+  failed: "It didn't work: {error}"
+  failed_refused: "{service} wouldn't make this picture. Try wording it differently. ({error})"
+  cancelled: "Stopped."
+  stop: "Stop"
+  dismiss: "Dismiss"
+  show_result: "Show"
+  also_failed: "Not every result came: {failures}"
+  # The strip of results from one prompt, shown side by side.
+  results_heading: "Results to compare"
+  keep_only: "Keep this"
+  keep_only_title: "Keep this one and remove the others"
+  more_like_this: "More like this"
+  # How an AI version is named in the history and under the photo.
+  ai_version: "AI: {model}"
+  prompt_quote: "“{prompt}”"
 
 # Only offered to non-admin accounts: an admin can never be signed in to
 # through an invite link, so a PIN would protect nothing.

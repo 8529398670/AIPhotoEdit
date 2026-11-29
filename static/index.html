@@ -273,13 +273,76 @@
                   <div class="photo-stage">
                     <img id="photo-image" class="photo-view-img" alt="" />
                   </div>
-                  <p id="photo-caption" class="small text-body-secondary mt-2 mb-3"></p>
+                  <p id="photo-caption" class="small text-body-secondary mt-2 mb-1"></p>
+                  <p id="photo-prompt" class="small fst-italic text-break mb-1" hidden></p>
+                  <div class="mb-3"></div>
+                  <div id="photo-results" class="mb-3" hidden>
+                    <div class="small text-body-secondary mb-1" data-i18n="edit.results_heading"></div>
+                    <div id="photo-results-grid" class="row row-cols-2 row-cols-md-4 g-2"></div>
+                  </div>
                   <div class="d-flex flex-wrap gap-2">
                     <button id="photo-adjust-button" type="button" class="btn btn-primary" data-write><i class="bi bi-crop" aria-hidden="true"></i> <span data-i18n="photo.adjust_button"></span></button>
+                    <button id="photo-more" type="button" class="btn btn-outline-primary" data-write hidden><i class="bi bi-images" aria-hidden="true"></i> <span data-i18n="edit.more_like_this"></span></button>
                     <a id="photo-download" class="btn btn-outline-secondary" download><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="photo.download_button"></span></a>
                     <button id="photo-delete-version" type="button" class="btn btn-outline-danger" data-write><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="photo.delete_version_button"></span></button>
                     <button id="photo-delete" type="button" class="btn btn-outline-danger ms-sm-auto" data-write><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="photo.delete_button"></span></button>
                   </div>
+                </div>
+              </section>
+
+              <section id="photo-ai" class="card" data-write>
+                <div class="card-body">
+                  <h3 class="card-title"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="edit.heading"></span></h3>
+                  <form id="photo-ai-form" novalidate>
+                    <div class="row g-2">
+                      <div class="col-sm-6">
+                        <label for="photo-ai-provider" class="form-label small text-body-secondary mb-1" data-i18n="edit.provider_label"></label>
+                        <select id="photo-ai-provider" class="form-select"></select>
+                      </div>
+                      <div class="col-sm-6">
+                        <label for="photo-ai-model" class="form-label small text-body-secondary mb-1" data-i18n="edit.model_label"></label>
+                        <select id="photo-ai-model" class="form-select"></select>
+                      </div>
+                      <div class="col-12">
+                        <div id="photo-ai-service" class="small text-body-secondary"></div>
+                      </div>
+                      <div class="col-12" id="photo-ai-presets-row">
+                        <div class="small text-body-secondary mb-1" data-i18n="edit.presets_label"></div>
+                        <div id="photo-ai-presets" class="d-flex flex-wrap gap-1"></div>
+                      </div>
+                      <div class="col-12" id="photo-ai-prompt-row">
+                        <label for="photo-ai-prompt" class="form-label small text-body-secondary mb-1" data-i18n="edit.prompt_label"></label>
+                        <textarea id="photo-ai-prompt" class="form-control" rows="3" maxlength="2000" data-i18n-attr="placeholder:edit.prompt_placeholder"></textarea>
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mt-1">
+                          <button id="photo-ai-save-preset" type="button" class="btn btn-link btn-sm p-0"><i class="bi bi-bookmark-plus" aria-hidden="true"></i> <span data-i18n="edit.save_preset"></span></button>
+                          <span id="photo-ai-chars" class="small text-body-secondary"></span>
+                        </div>
+                        <div id="photo-ai-preset-form" class="row g-2 align-items-end mt-1" hidden>
+                          <div class="col-sm-6">
+                            <label for="photo-ai-preset-label" class="form-label small text-body-secondary mb-1" data-i18n="edit.preset_label"></label>
+                            <input id="photo-ai-preset-label" type="text" class="form-control form-control-sm" maxlength="40" />
+                          </div>
+                          <div class="col-sm-6 d-flex flex-wrap align-items-center gap-2">
+                            <div id="photo-ai-preset-share-wrap" class="form-check mb-0" hidden>
+                              <input id="photo-ai-preset-share" type="checkbox" class="form-check-input" />
+                              <label for="photo-ai-preset-share" class="form-check-label small" data-i18n="edit.preset_share"></label>
+                            </div>
+                            <button id="photo-ai-preset-save" type="button" class="btn btn-sm btn-primary" data-i18n="edit.preset_save"></button>
+                            <button id="photo-ai-preset-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-6 col-md-4">
+                        <label for="photo-ai-count" class="form-label small text-body-secondary mb-1" data-i18n="edit.count_label"></label>
+                        <select id="photo-ai-count" class="form-select"></select>
+                      </div>
+                      <div class="col-12 d-flex flex-wrap align-items-center gap-2 mt-3">
+                        <button id="photo-ai-run" type="submit" class="btn btn-primary"><i class="bi bi-magic" aria-hidden="true"></i> <span data-i18n="edit.run"></span></button>
+                        <span id="photo-ai-from" class="small text-body-secondary"></span>
+                      </div>
+                    </div>
+                  </form>
+                  <div id="photo-ai-jobs" class="vstack gap-2 mt-3"></div>
                 </div>
               </section>
 
@@ -1578,6 +1641,7 @@
   <script src="/js/photo_images.js"></script>
   <script src="/js/photos.js"></script>
   <script src="/js/photo_adjust.js"></script>
+  <script src="/js/photo_edit.js"></script>
   <script src="/js/photo.js"></script>
   <script src="/js/ai_services.js"></script>
   <script src="/js/ai_shared.js"></script>

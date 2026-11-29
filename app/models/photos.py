@@ -32,7 +32,9 @@ UNCLAIMED_HOURS = 24
 
 OP_UPLOAD = "upload"
 OP_ADJUST = "adjust"
-OPS = (OP_UPLOAD, OP_ADJUST)
+# Made by an AI service (or PhotoCraft) from a prompt: see app/models/edits.py.
+OP_AI = "ai"
+OPS = (OP_UPLOAD, OP_ADJUST, OP_AI)
 
 # What the first bytes of a supported image look like, and what it is served as.
 IMAGE_TYPES = (
@@ -107,6 +109,9 @@ class Version:
     thumb_type: str = "image/jpeg"
     # What an adjust did: crop, rotate, flip, resize. See routes/photos.Adjust.
     adjust: dict[str, Any] | None = None
+    # What an AI edit was: provider, model, prompt, source (whose key), and
+    # job, the edit that made it -- results of one request share it.
+    ai: dict[str, Any] | None = None
     deleted_at: datetime | None = None
     deleted_by: int | None = None
 
@@ -127,6 +132,7 @@ class Version:
             "height": self.height,
             "created_at": to_iso(self.created_at),
             "adjust": self.adjust,
+            "ai": self.ai,
             "deleted_at": to_iso(self.deleted_at),
             "deleted_by": self.deleted_by,
         }
@@ -145,6 +151,7 @@ class Version:
             height=record["height"],
             created_at=from_iso(record["created_at"]),
             adjust=record.get("adjust"),
+            ai=record.get("ai"),
             deleted_at=from_iso(record.get("deleted_at")),
             deleted_by=record.get("deleted_by"),
         )
@@ -268,7 +275,7 @@ def _take(transaction: Transaction, user_id: int, photo_id: str, image: Image) -
         transaction.put(BUCKET_FILES, file_id, record)
 
 
-def _new_version(parent: str | None, op: str, kinds: tuple[str, str], image: Image, adjust: dict[str, Any] | None) -> Version:
+def _new_version(parent: str | None, op: str, kinds: tuple[str, str], image: Image, adjust: dict[str, Any] | None, ai: dict[str, Any] | None = None) -> Version:
     return Version(
         id=encryption.url_token(9),
         parent=parent,
@@ -281,6 +288,7 @@ def _new_version(parent: str | None, op: str, kinds: tuple[str, str], image: Ima
         height=image.height,
         created_at=utc_now(),
         adjust=adjust,
+        ai=ai,
     )
 
 
@@ -351,10 +359,14 @@ def set_current(store: Store, photo_id: str, user_id: int, version_id: str) -> P
     return _update(store, photo_id, user_id, mutate)
 
 
-def add_version(store: Store, cfg: Config, photo_id: str, user_id: int, parent_id: str, op: str, image: Image, adjust: dict[str, Any] | None) -> tuple[Photo, Version]:
-    """A new child of parent_id, which becomes the current version."""
+def add_version(
+    store: Store, cfg: Config, photo_id: str, user_id: int, parent_id: str, op: str, image: Image, adjust: dict[str, Any] | None,
+    ai: dict[str, Any] | None = None, make_current: bool = True,
+) -> tuple[Photo, Version]:
+    """A new child of parent_id, which becomes the current version unless
+    make_current is False (the second and later results of one AI edit)."""
     kinds = check_image(store, cfg, user_id, image)
-    version = _new_version(parent_id, op, kinds, image, adjust)
+    version = _new_version(parent_id, op, kinds, image, adjust, ai)
 
     with store.transaction() as transaction:
         record = transaction.get(BUCKET_PHOTOS, photo_id)
@@ -367,7 +379,8 @@ def add_version(store: Store, cfg: Config, photo_id: str, user_id: int, parent_i
             raise TooManyVersionsError()
         _take(transaction, user_id, photo_id, image)
         photo.versions.append(version)
-        photo.current = version.id
+        if make_current:
+            photo.current = version.id
         photo.updated_at = utc_now()
         transaction.put(BUCKET_PHOTOS, photo_id, photo.to_record())
     return photo, version

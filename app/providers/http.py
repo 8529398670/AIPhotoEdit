@@ -66,7 +66,13 @@ def request(method: str, url: str, headers: dict[str, str] | None = None, body: 
     deadline.start()
     sent = {"User-Agent": USER_AGENT, **(headers or {})}
     try:
-        connection.request(method, target, body=body, headers=sent)
+        try:
+            connection.request(method, target, body=body, headers=sent)
+        except (BrokenPipeError, ConnectionResetError):
+            # A service that refuses the request (a wrong key, an account that
+            # can't pay) often answers and hangs up before reading a big body.
+            # Its answer is still there to read, and says more than "broken pipe".
+            pass
         response = connection.getresponse()
         data = response.read(MAX_REPLY_BYTES + 1)
         if len(data) > MAX_REPLY_BYTES:

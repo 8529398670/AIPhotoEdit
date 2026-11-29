@@ -322,6 +322,26 @@ def finish_file(store: Store, cfg: Config, file: File) -> File:
     return File.from_record(record)
 
 
+def save_bytes(store: Store, cfg: Config, user_id: int, name: str, declared_type: str, data: bytes, purpose: str = PURPOSE_FILE) -> File:
+    """A whole file the server made itself (an AI result), stored exactly as an
+    upload is: piece by piece, each sealed, then finished. Counts against the
+    account's quota like any upload."""
+    file = create_file(store, cfg, user_id, name, declared_type, len(data), purpose)
+    for index in range(file.chunks):
+        write_chunk(store, cfg, file, index, data[index * CHUNK_BYTES:(index + 1) * CHUNK_BYTES])
+    return finish_file(store, cfg, file)
+
+
+def read_bytes(cfg: Config, file: File) -> bytes:
+    """A whole file, decrypted. For images on their way to an AI service, which
+    wants them in one piece anyway."""
+    reader = FileReader(cfg, file)
+    try:
+        return b"".join(reader)
+    finally:
+        reader.close()
+
+
 def rename_file(store: Store, file_id: str, name: str, expect: str | None = None) -> str | None:
     """Change the name a file is shown and downloaded under, and answer it as
     cleaned. Only the record changes: paths on disk use the id, and a piece is

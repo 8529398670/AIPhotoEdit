@@ -1980,6 +1980,58 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Stop an AI edit"
+      },
+      "description": "A queued edit ends now. A running one stops after the result it is waiting for, and keeps the results it has; results it does not make are handed back to your allowance.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_id": {
+            "description": "The edit's id, from photos_edit or photos_edits.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_id"
+        ],
+        "type": "object"
+      },
+      "name": "edits_cancel",
+      "route": "POST /api/edits/{edit_id}/cancel",
+      "title": "Stop an AI edit"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "An AI edit's progress"
+      },
+      "description": "Where an edit is: queued, running (made lists the results so far), or finished.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "edit_id": {
+            "description": "The edit's id, from photos_edit or photos_edits.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_id"
+        ],
+        "type": "object"
+      },
+      "name": "edits_get",
+      "route": "GET /api/edits/{edit_id}",
+      "title": "An AI edit's progress"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2738,6 +2790,96 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Edit a photo with AI"
+      },
+      "description": "Queue an AI edit of one version of a photo. It runs in the background: each result becomes a new version made from version_id as it arrives, and the first becomes the one the photo opens on. Ask GET /api/edits/{edit_id} for its progress. Edits on the shared keys count against your monthly allowance, one per result; results that fail are handed back. Poll edits_get every few seconds until state is done, failed or cancelled; a result takes from a few seconds to a couple of minutes. made lists the new versions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "description": "How many results to make side by side, each its own version.",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "model": {
+            "description": "One of that service's model ids.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "photo_id": {
+            "description": "The photo's id, from GET /api/photos (photos_list over MCP).",
+            "type": "string"
+          },
+          "preset_id": {
+            "description": "The preset the prompt came from, to remember it; optional.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "prompt": {
+            "description": "What to change, in plain words. PhotoCraft's fixes take none.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "provider": {
+            "description": "A service id from GET /api/ai (ai_services).",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version_id": {
+            "description": "The version to edit from (photos_get lists them).",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "photo_id",
+          "provider",
+          "version_id"
+        ],
+        "type": "object"
+      },
+      "name": "photos_edit",
+      "route": "POST /api/photos/{photo_id}/edits",
+      "title": "Edit a photo with AI"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A photo's recent AI edits"
+      },
+      "description": "The photo's latest AI edits, newest first: the last 10, plus any still queued or running.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "photo_id": {
+            "description": "The photo's id, from GET /api/photos (photos_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo_id"
+        ],
+        "type": "object"
+      },
+      "name": "photos_edits",
+      "route": "GET /api/photos/{photo_id}/edits",
+      "title": "A photo's recent AI edits"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "One of your photos"
       },
@@ -2976,6 +3118,107 @@
       "name": "photos_set_current",
       "route": "POST /api/photos/{photo_id}/current",
       "title": "Pick a photo's version"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Save a preset of your own"
+      },
+      "description": "A prompt of yours to reuse with one tap. Up to 50.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "The button's words, 1-40 characters.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "The prompt it fills in, 1-2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "presets_create",
+      "route": "POST /api/presets",
+      "title": "Save a preset of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a preset of your own"
+      },
+      "description": "It can be put back for a few minutes with the restore route.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "preset_id": {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "type": "object"
+      },
+      "name": "presets_delete",
+      "route": "POST /api/presets/{preset_id}/delete",
+      "title": "Delete a preset of your own"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Presets"
+      },
+      "description": "The saved prompts offered beside the prompt box: the shared list, then your own.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "presets_list",
+      "route": "GET /api/presets",
+      "title": "Presets"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Put back a deleted preset"
+      },
+      "description": "Undo for deleting one of your presets, within a few minutes of it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "preset_id": {
+            "description": "A preset's id, from GET /api/presets (presets_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "type": "object"
+      },
+      "name": "presets_restore",
+      "route": "POST /api/presets/{preset_id}/restore",
+      "title": "Put back a deleted preset"
     },
     {
       "adminOnly": false,

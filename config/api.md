@@ -18,7 +18,9 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
 - [AI services](#ai-services)
+- [Edits](#edits)
 - [Photos](#photos)
+- [Presets](#presets)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -4104,6 +4106,121 @@ A number of its own for this account, or null to follow the default. The owner i
 
 [`AiOwner`](#aiowner).
 
+## Edits
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/edits/{edit_id}`](#get-apieditsedit_id) | An AI edit's progress | browser session or API key, anyone signed in |
+| POST | [`/api/edits/{edit_id}/cancel`](#post-apieditsedit_idcancel) | Stop an AI edit | browser session or API key, anyone signed in |
+| GET | [`/api/photos/{photo_id}/edits`](#get-apiphotosphoto_idedits) | A photo's recent AI edits | browser session or API key, anyone signed in |
+| POST | [`/api/photos/{photo_id}/edits`](#post-apiphotosphoto_idedits) | Edit a photo with AI | browser session or API key, anyone signed in |
+
+### GET /api/edits/{edit_id}
+
+An AI edit's progress
+
+Where an edit is: queued, running (made lists the results so far), or finished.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edits_get`](mcp.md#edits_get) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `edit_id` | path | string | yes |  | The edit's id, from photos_edit or photos_edits. |
+
+**Reply 200**: Success
+
+[`EditJob`](#editjob).
+
+### POST /api/edits/{edit_id}/cancel
+
+Stop an AI edit
+
+A queued edit ends now. A running one stops after the result it is waiting for, and keeps the results it has; results it does not make are handed back to your allowance.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edits_cancel`](mcp.md#edits_cancel) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `edit_id` | path | string | yes |  | The edit's id, from photos_edit or photos_edits. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`EditJob`](#editjob).
+
+### GET /api/photos/{photo_id}/edits
+
+A photo's recent AI edits
+
+The photo's latest AI edits, newest first: the last 10, plus any still queued or running.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`photos_edits`](mcp.md#photos_edits) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `photo_id` | path | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+
+**Reply 200**: Success
+
+[`EditJobs`](#editjobs).
+
+### POST /api/photos/{photo_id}/edits
+
+Edit a photo with AI
+
+Queue an AI edit of one version of a photo. It runs in the background: each result becomes a new version made from version_id as it arrives, and the first becomes the one the photo opens on. Ask GET /api/edits/{edit_id} for its progress. Edits on the shared keys count against your monthly allowance, one per result; results that fail are handed back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`photos_edit`](mcp.md#photos_edit) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `photo_id` | path | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | no | 1 to 4; default `1` | How many results to make side by side, each its own version. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
+| `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |
+| `prompt` | string | no | at most 2000 characters | What to change, in plain words. PhotoCraft's fixes take none. |
+| `provider` | string | yes | 1 to 40 characters | A service id from GET /api/ai (ai_services). |
+| `version_id` | string | yes | 1 to 64 characters | The version to edit from (photos_get lists them). |
+
+**Reply 201**: Created: queued
+
+[`EditJob`](#editjob).
+
 ## Photos
 
 | Method | Path | Summary | Who may call |
@@ -4492,6 +4609,191 @@ Bring back a deleted version and the versions deleted with it, within ten minute
 
 [`Photo`](#photo).
 
+## Presets
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| POST | [`/api/owner/presets`](#post-apiownerpresets) | Add a shared preset | browser session only, the owner |
+| POST | [`/api/owner/presets/{preset_id}/delete`](#post-apiownerpresetspreset_iddelete) | Delete a shared preset | browser session only, the owner |
+| POST | [`/api/owner/presets/{preset_id}/restore`](#post-apiownerpresetspreset_idrestore) | Put back a shared preset | browser session only, the owner |
+| GET | [`/api/presets`](#get-apipresets) | Presets | browser session or API key, anyone signed in |
+| POST | [`/api/presets`](#post-apipresets) | Save a preset of your own | browser session or API key, anyone signed in |
+| POST | [`/api/presets/{preset_id}/delete`](#post-apipresetspreset_iddelete) | Delete a preset of your own | browser session or API key, anyone signed in |
+| POST | [`/api/presets/{preset_id}/restore`](#post-apipresetspreset_idrestore) | Put back a deleted preset | browser session or API key, anyone signed in |
+
+### POST /api/owner/presets
+
+Add a shared preset
+
+A preset on everyone's list. Up to 50.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `label` | string | yes |  | The button's words, 1-40 characters. |
+| `prompt` | string | yes |  | The prompt it fills in, 1-2000 characters. |
+
+**Reply 201**: Created
+
+[`Presets`](#presets).
+
+### POST /api/owner/presets/{preset_id}/delete
+
+Delete a shared preset
+
+Takes it off everyone's list. It can be put back for a few minutes.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `preset_id` | path | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Presets`](#presets).
+
+### POST /api/owner/presets/{preset_id}/restore
+
+Put back a shared preset
+
+Undo for deleting a shared preset, within a few minutes of it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `preset_id` | path | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Presets`](#presets).
+
+### GET /api/presets
+
+Presets
+
+The saved prompts offered beside the prompt box: the shared list, then your own.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`presets_list`](mcp.md#presets_list) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`Presets`](#presets).
+
+### POST /api/presets
+
+Save a preset of your own
+
+A prompt of yours to reuse with one tap. Up to 50.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`presets_create`](mcp.md#presets_create) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `label` | string | yes |  | The button's words, 1-40 characters. |
+| `prompt` | string | yes |  | The prompt it fills in, 1-2000 characters. |
+
+**Reply 201**: Created
+
+[`Presets`](#presets).
+
+### POST /api/presets/{preset_id}/delete
+
+Delete a preset of your own
+
+It can be put back for a few minutes with the restore route.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`presets_delete`](mcp.md#presets_delete) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `preset_id` | path | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Presets`](#presets).
+
+### POST /api/presets/{preset_id}/restore
+
+Put back a deleted preset
+
+Undo for deleting one of your presets, within a few minutes of it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`presets_restore`](mcp.md#presets_restore) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `preset_id` | path | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Presets`](#presets).
+
 ## Schemas
 
 The shapes the routes above refer to by name.
@@ -4616,6 +4918,35 @@ The shapes the routes above refer to by name.
 | `reply` | object | no |  | When it worked: the route's own reply, if it has one. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
+
+### EditJob
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  | Results asked for. |
+| `created_at` | string (date-time) | yes |  |  |
+| `error` | string | yes |  | Why it failed; empty unless state is failed. |
+| `error_kind` | string | yes |  | key, billing, refused, busy, failed, photo, interrupted, or empty. refused means the service would not make that picture. |
+| `failures` | array of string | yes |  | What went wrong with results that did not come, one line each. |
+| `finished_at` | string (date-time) or null | yes |  |  |
+| `id` | string | yes |  |  |
+| `made` | array of string | yes |  | The versions made so far, in order. |
+| `model` | string | yes |  |  |
+| `parent_id` | string | yes |  | The version the edit starts from; every result is a child of it. |
+| `photo_id` | string | yes |  |  |
+| `preset_id` | string | yes |  | The preset its prompt came from, or empty. |
+| `prompt` | string | yes |  |  |
+| `provider` | string | yes |  |  |
+| `source` | string | yes | one of `own`, `server`, `none`, `` | Whose key it used: yours, the shared one (counted), none needed; empty before it starts. |
+| `started_at` | string (date-time) or null | yes |  |  |
+| `state` | string | yes | one of `queued`, `running`, `done`, `failed`, `cancelled` | done: at least one result came; failed: none did (error says why); cancelled: stopped before any. |
+| `stopping` | boolean | yes |  | Asked to stop: it ends after the result it is waiting for. |
+
+### EditJobs
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edits` | array of [`EditJob`](#editjob) | yes |  | Newest first: the last 10, and any still running. |
 
 ### Error
 
@@ -4851,6 +5182,16 @@ One of these:
 | `long_edge` | integer or null | no | 16 to 20000 | Resized so the longer side is this many pixels. |
 | `rotate` | integer | no | -360 to 360 | Degrees clockwise. |
 
+### PhotoAiEdit
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `job` | string | yes |  | The edit that made it (edits_get); results of one request share it. |
+| `model` | string | yes |  |  |
+| `preset_id` | string | no |  |  |
+| `prompt` | string | yes |  |  |
+| `provider` | string | yes |  |  |
+
 ### PhotoSummary
 
 | Field | Type | Required | Limits | Description |
@@ -4869,11 +5210,12 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `adjust` | [`PhotoAdjust`](#photoadjust) or null | no |  |  |
+| `ai` | [`PhotoAiEdit`](#photoaiedit) or null | no |  |  |
 | `created_at` | string (date-time) | yes |  |  |
 | `file_id` | string | yes |  | The full image, a file of yours (files_download_url). |
 | `height` | integer | yes |  |  |
 | `id` | string | yes |  |  |
-| `op` | string | yes | one of `upload`, `adjust` |  |
+| `op` | string | yes | one of `upload`, `adjust`, `ai` | upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai). |
 | `parent` | string or null | yes |  | The version this was made from; null for the original. |
 | `thumb_id` | string | yes |  |  |
 | `type` | string | yes |  |  |
@@ -4887,6 +5229,23 @@ One of these:
 | `id` | integer | yes |  |  |
 | `keys` | array of [`APIKey`](#apikey) | yes |  | Its live keys, newest first. |
 | `signs_in_owner` | boolean | yes |  | Whether it may sign you, the owner, in (owner_sign_in). |
+
+### Preset
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `created_at` | string (date-time) | yes |  |  |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `prompt` | string | yes |  |  |
+| `shared` | boolean | yes |  | On everyone's list, kept by the owner; false for one of your own. |
+
+### Presets
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `can_share` | boolean | yes |  | Whether you keep the shared list (you are the owner). |
+| `presets` | array of [`Preset`](#preset) | yes |  | The shared ones, then yours, each oldest first. |
 
 ### PruneResult
 

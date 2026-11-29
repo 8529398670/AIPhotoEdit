@@ -8,6 +8,7 @@ worker. It knows nothing about photos or versions: images in, images out.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Callable
 
 from app.core.db import Store
 from app.models import ai_keys
@@ -51,28 +52,48 @@ def check_request(provider_id: str, model_id: str, prompt: str, image_count: int
     return provider, model, prompt
 
 
-def edit(store: Store, secret_key: str, user_id: int, provider_id: str, model_id: str, prompt: str, images: list[Image], count: int = 1) -> Outcome:
+def edit(
+    store: Store, secret_key: str, user_id: int, provider_id: str, model_id: str, prompt: str, images: list[Image], count: int = 1,
+    on_start: Callable[[str, str], None] | None = None,
+    on_result: Callable[[Image], None] | None = None,
+    stop: Callable[[], bool] | None = None,
+) -> Outcome:
     """Raises EditError or an ai_keys.AiKeyError before anything is spent, and
-    ProviderError when not one result came back."""
+    ProviderError when not one result came back.
+
+    For an edit job: on_start(source, month) once the allowance is taken
+    (month is "" when nothing was), on_result(image) as each result arrives,
+    and stop() asked before each result after the first, to end early. An
+    exception from on_result ends the edit; that result still counts."""
     provider, model, prompt = check_request(provider_id, model_id, prompt, len(images), count)
     choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     month = ai_keys.reserve(store, user_id, count) if choice.source == ai_keys.SOURCE_SERVER else ""
-    key = ai_keys.open_key(choice.key, secret_key) if choice.key is not None else ""
     made: list[Image] = []
     failures: list[ProviderError] = []
     try:
-        for _ in range(count):
+        if on_start is not None:
+            on_start(choice.source, month)
+        key = ai_keys.open_key(choice.key, secret_key) if choice.key is not None else ""
+        for index in range(count):
+            if index and stop is not None and stop():
+                break
             try:
-                made.append(provider.edit(key, model, prompt, images))
+                image = provider.edit(key, model, prompt, images)
             except ProviderError as error:
                 failures.append(error)
                 if error.kind in (FAIL_KEY, FAIL_BILLING):
                     break  # the rest would fail the same way
+                continue
+            made.append(image)
+            if on_result is not None:
+                on_result(image)
     finally:
         if month:
             ai_keys.give_back(store, user_id, month, count - len(made))
     if made and choice.key is not None and not choice.key.checked:
         ai_keys.mark_checked(store, choice.slot)
     if not made:
+        if not failures:
+            raise EditError("stopped before any result")
         raise failures[0]
     return Outcome(made, choice.source, [str(error) for error in failures], len(made) if month else 0)

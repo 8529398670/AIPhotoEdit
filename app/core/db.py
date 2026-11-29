@@ -58,6 +58,10 @@ BUCKET_PHOTOS = "photos"
 # monthly allowance and use of the server's keys (app/models/ai_keys.py).
 BUCKET_AI_KEYS = "ai_keys"
 BUCKET_AI_USAGE = "ai_usage"
+# AI edits run in the background, one record per request (app/models/edits.py),
+# and the saved prompts offered beside the prompt box (app/models/presets.py).
+BUCKET_EDITS = "edits"
+BUCKET_PRESETS = "presets"
 BUCKET_META = "meta"
 
 BUCKETS = (
@@ -75,6 +79,8 @@ BUCKETS = (
     BUCKET_PHOTOS,
     BUCKET_AI_KEYS,
     BUCKET_AI_USAGE,
+    BUCKET_EDITS,
+    BUCKET_PRESETS,
     BUCKET_META,
 )
 

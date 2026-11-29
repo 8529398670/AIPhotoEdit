@@ -49,11 +49,22 @@ class Adjust(Reply):
     long_edge: Annotated[int, Meta(ge=16, le=20000, description="Resized so the longer side is this many pixels.")] | None = None
 
 
+class AiEdit(Reply):
+    """What an AI edit was, for a version it made."""
+
+    api_name: ClassVar[str] = "PhotoAiEdit"
+    provider: str
+    model: str
+    prompt: str
+    job: Annotated[str, Meta(description="The edit that made it (edits_get); results of one request share it.")]
+    preset_id: str = ""
+
+
 class Version(Reply):
     api_name: ClassVar[str] = "PhotoVersion"
     id: str
     parent: Annotated[str | None, Meta(description="The version this was made from; null for the original.")]
-    op: Literal["upload", "adjust"]
+    op: Annotated[Literal["upload", "adjust", "ai"], Meta(description="upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai).")]
     file_id: Annotated[str, Meta(description="The full image, a file of yours (files_download_url).")]
     thumb_id: str
     type: str
@@ -61,6 +72,7 @@ class Version(Reply):
     height: int
     created_at: DateTime
     adjust: Adjust | None = None
+    ai: AiEdit | None = None
 
 
 class PhotoSummary(Reply):
@@ -87,6 +99,7 @@ class Photo(Reply):
 
 def _version_row(version: models.Version) -> Version:
     adjust = None if version.adjust is None else msgspec.convert(version.adjust, Adjust)
+    ai = None if version.ai is None else msgspec.convert(version.ai, AiEdit)
     return Version(
         id=version.id,
         parent=version.parent,
@@ -98,6 +111,7 @@ def _version_row(version: models.Version) -> Version:
         height=version.height,
         created_at=to_iso(version.created_at),
         adjust=adjust,
+        ai=ai,
     )
 
 

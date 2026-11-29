@@ -13,7 +13,7 @@ from app.core.jobs import Registry
 from app.models import credentials, login_tokens, sessions
 from app.models import api_keys
 from app.models import files
-from app.models import ai_keys, photos
+from app.models import ai_keys, edits, photos, presets, users
 from app.models import invite_links
 from app.models import sign_in
 from app.models import webhooks
@@ -99,9 +99,13 @@ def sweep_photos(store: db.Store) -> tuple[str, str]:
 
 
 def sweep_ai(store: db.Store) -> tuple[str, str]:
-    """Removed AI keys past their undo window, and old allowance counts; see
+    """Removed AI keys past their undo window, old allowance counts, finished
+    edits older than a month and deleted presets; see
     ai_keys.sweep_ai."""
-    return f"removed {ai_keys.sweep_ai(store)} records", ""
+    removed = ai_keys.sweep_ai(store)
+    jobs = edits.sweep_edits(store)
+    gone = presets.sweep_presets(store, {user.id for user in users.list_users(store)})
+    return f"removed {removed} records, {jobs} old edits, {gone} presets", ""
 
 
 def register(registry: Registry, store: db.Store, settings: config_live.Holder, logger: logs.Logger) -> None:

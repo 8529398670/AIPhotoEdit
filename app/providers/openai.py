@@ -32,7 +32,10 @@ class OpenAI(Provider):
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         files = [("image[]", f"image{index}.{EXTENSIONS.get(image.type, 'png')}", image.type, image.data) for index, image in enumerate(images)]
-        body, kind = http.multipart([("model", model.id), ("prompt", prompt), ("n", "1")], files)
+        fields = [("model", model.id), ("prompt", prompt), ("n", "1")]
+        if model.id in KEEPS_FACES:
+            fields.append(("input_fidelity", "high"))
+        body, kind = http.multipart(fields, files)
         try:
             reply = http.request("POST", f"{BASE}/images/edits", {"Authorization": f"Bearer {key}", "Content-Type": kind}, body)
         except http.HttpError as error:
@@ -48,13 +51,19 @@ class OpenAI(Provider):
         raise ProviderError(f"{SERVICE} sent back no picture")
 
 
+# Models that take input_fidelity=high: "match the faces in the photo". On
+# gpt-image-1.5 it keeps faces far better; gpt-image-2 refuses the field (it
+# keeps them anyway), and mini's results redraw faces either way.
+KEEPS_FACES = {"gpt-image-1.5"}
+
 PROVIDER = OpenAI(
     id="openai",
     label="OpenAI",
     sends_to="OpenAI",
     key_url="https://platform.openai.com/api-keys",
     models=[
-        Model("gpt-image-1", "GPT Image", max_images=4, description="Careful with instructions; can change faces a little."),
-        Model("gpt-image-1-mini", "GPT Image mini", max_images=4, description="Cheaper and quicker."),
+        Model("gpt-image-2", "GPT Image 2 (best)", max_images=4, description="Keeps faces and the photo's shape; careful with instructions."),
+        Model("gpt-image-1.5", "GPT Image 1.5", max_images=4, description="Good with faces, but crops to 3:2 or square."),
+        Model("gpt-image-1-mini", "GPT Image mini (cheap)", max_images=4, description="Cheapest, but redraws faces: not for family photos."),
     ],
 )

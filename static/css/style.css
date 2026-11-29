@@ -805,6 +805,11 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .version-node:hover { background: var(--bs-tertiary-bg); }
 .version-node.active { border-color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
 .version-thumb { width: 3rem; height: 3rem; flex: none; object-fit: cover; border-radius: calc(var(--bs-border-radius) - 2px); background: var(--bs-tertiary-bg); }
+/* The results of one AI prompt, side by side under the photo. */
+.result-pick { display: block; width: 100%; padding: 2px; border: 2px solid transparent; border-radius: var(--bs-border-radius); background: none; }
+.result-pick:hover { border-color: var(--bs-border-color); }
+.result-pick.active { border-color: var(--bs-primary); }
+.result-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--bs-border-radius) - 2px); background: var(--bs-tertiary-bg); }
 .min-w-0 { min-width: 0; }
 
 /* The allowance box in each row of the Shared AI keys screen. */

@@ -89,11 +89,29 @@ Decided in the interview on 2026-11-29.
    edits make. Key routes are browser-session only; `ai_services` is the one
    MCP tool. PhotoCraft offers Auto tone/color/contrast, Sharpen, Black and
    white and a rough Remove background (it left the white wall in on the test
-   photo, so step 4 still wants AI background removal). Not yet proven with a
-   real key: the adapters are checked against each vendor's documented replies
-   and its real "bad key" answer.
-3. **Prompt editing:** prompt box + provider picker, edits run as background jobs
-   with live progress, "more like this" up to 4, presets.
+   photo, so step 4 still wants AI background removal). Gemini is proven with
+   a real key (step 3); OpenAI's key checks out but has made no edit yet; fal's
+   is real but the account is locked until it has a balance; the others are
+   checked against each vendor's documented replies and its real "bad key"
+   answer.
+3. **Prompt editing** (done 2026-11-29): an **Edit with AI** card on the photo
+   page (service and model pickers showing where the photo goes, whose key
+   pays and the allowance left; quick-idea presets; the prompt; 1-4 results).
+   An edit is a background job (`app/models/edits.py`, run by
+   `app/core/edit_queue.py` on 3 worker threads, at most 3 unfinished per
+   person); the page asks after it every 1.5 s and shows a live line, and
+   each result becomes an `ai` version (provider, model, prompt, job) the
+   moment it arrives. Results of one prompt show side by side under the photo
+   with **Keep this** (deletes the others, undoable); **More like this** reruns
+   the same prompt from the same version and joins them. A finished edit is
+   one undo step. A server restart marks a running edit interrupted and hands
+   back the allowance its missing results held; queued ones run after the
+   restart. Presets (`app/models/presets.py`): a shared list the owner keeps
+   (seeded with five) and each person's own, saved from the prompt box. The
+   server now uses Pillow (thumbnails of AI results; photos past 2048 px or
+   8 MB are sent shrunk and upright). Code: `app/routes/edits.py`,
+   `app/routes/presets.py`, `static/js/photo_edit.js`. First real edits ran
+   on Gemini (about 7 s a result).
 4. **Insert a person:** a second-photo input, AI insert, cutout + drag-to-place +
    blend.
 5. **Sharing:** albums, share links.

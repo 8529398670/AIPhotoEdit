@@ -19,7 +19,9 @@ const Photo = {
     Dom.onPress( Dom.get( "photo-adjust-button" ) , () => this.adjust() );
     Dom.onPress( Dom.get( "photo-delete-version" ) , () => this.deleteVersion() );
     Dom.onPress( Dom.get( "photo-delete" ) , () => this.deletePhoto() );
+    Dom.onPress( Dom.get( "photo-more" ) , () => PhotoEdit.moreLikeThis( this.version( this.selected ) ) );
     PhotoAdjust.init();
+    PhotoEdit.init( me );
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "photo" ) this.open( Nav.param );
       else PhotoAdjust.close();
@@ -99,13 +101,18 @@ const Photo = {
     document.title = photo.title + " · " + I18n.get( "app.title" );
   },
 
-  async reloadIf( id ) {
-    if ( this.photo && this.photo.id === id ) await this.load( id , this.selected );
+  // select: the version to show, if it is still there; else the one showing.
+  async reloadIf( id , select ) {
+    if ( this.photo && this.photo.id === id ) await this.load( id , select || this.selected );
   },
 
-  // What a version is, in a few words: "Original", or what an adjust did.
+  // What a version is, in a few words: "Original", the AI model that made
+  // it, or what an adjust did.
   describe( version ) {
     if ( version.op === "upload" ) return I18n.get( "photo.original" );
+    if ( version.op === "ai" && version.ai ) {
+      return I18n.get( "edit.ai_version" ).replace( "{model}" , PhotoEdit.modelLabel( version.ai.provider , version.ai.model ) );
+    }
     const adjust = version.adjust || {};
     const parts = [];
     if ( adjust.crop_width ) parts.push( I18n.get( "photo.did_crop" ) );
@@ -185,6 +192,87 @@ const Photo = {
     const download = Dom.get( "photo-download" );
     download.href = Api.fileDownloadPath( version.file_id );
     Dom.show( Dom.get( "photo-delete-version" ) , version.parent !== null );
+    const prompt = Dom.get( "photo-prompt" );
+    const asked = version.op === "ai" && version.ai && version.ai.prompt;
+    Dom.text( prompt , asked ? I18n.get( "edit.prompt_quote" ).replace( "{prompt}" , version.ai.prompt ) : "" );
+    Dom.show( prompt , Boolean( asked ) );
+    Dom.show( Dom.get( "photo-more" ) , version.op === "ai" && Boolean( version.ai ) );
+    this.paintResults( version );
+    const number = this.photo.versions.indexOf( version );
+    PhotoEdit.shown( this.photo , version , ( number > 0 ? "#" + number + " " : "" ) + this.describe( version ) );
+  },
+
+  // The results of one prompt: AI versions made from the same version with the
+  // same service, model and prompt, including any "more like this" added later.
+  siblings( version ) {
+    if ( version.op !== "ai" || !version.ai ) return [];
+    const same = ( other ) => other.op === "ai" && other.ai && other.parent === version.parent
+      && other.ai.prompt === version.ai.prompt && other.ai.provider === version.ai.provider && other.ai.model === version.ai.model;
+    return this.photo.versions.filter( same );
+  },
+
+  // Side by side under the photo when there are two or more to compare. Each
+  // can be looked at, or kept with the others deleted (one undo step).
+  paintResults( version ) {
+    const group = this.siblings( version );
+    const holder = Dom.get( "photo-results" );
+    Dom.show( holder , group.length > 1 );
+    if ( group.length < 2 ) {
+      Dom.clear( Dom.get( "photo-results-grid" ) );
+      return;
+    }
+    Dom.swap( Dom.get( "photo-results-grid" ) , ...group.map( ( each , index ) => Dom.el( "div" , {
+      class: "col",
+      attrs: { "data-key": each.id },
+      children: [
+        Dom.el( "button" , {
+          class: "result-pick" + ( each.id === version.id ? " active" : "" ),
+          attrs: { type: "button" , "aria-label": this.describe( each ) + " " + ( index + 1 ) , "aria-current": each.id === version.id ? "true" : "false" },
+          on: { click: () => this.select( each.id ) },
+          children: [ Dom.el( "img" , {
+            class: "result-thumb",
+            attrs: { src: Api.versionImagePath( this.photo.id , each.id , "thumb" ) , alt: "" , loading: "lazy" },
+          } ) ],
+        } ),
+        Dom.el( "button" , {
+          class: "btn btn-sm btn-outline-success w-100 mt-1 text-truncate",
+          attrs: { type: "button" , "data-write": "" , title: I18n.get( "edit.keep_only_title" ) },
+          children: [
+            Dom.el( "i" , { class: "bi bi-check2" , attrs: { "aria-hidden": "true" } } ),
+            document.createTextNode( " " + I18n.get( "edit.keep_only" ) ),
+          ],
+          on: { click: () => this.keepOnly( each , group ) },
+        } ),
+      ],
+    } ) ) );
+  },
+
+  async keepOnly( keep , group ) {
+    const photo = this.photo;
+    const others = group.filter( ( each ) => each.id !== keep.id );
+    let after = null;
+    try {
+      for ( const each of others ) after = await Api.deleteVersion( photo.id , each.id );
+    } catch ( error ) {
+      App.showError( error.message );
+    }
+    if ( after ) this.show( after , keep.id );
+    Api.setCurrentVersion( photo.id , keep.id ).catch( () => {} );
+    Undo.record( {
+      label: I18n.get( "undo.kept_one" ),
+      toast: true,
+      screen: null,
+      undo: async () => {
+        let back = null;
+        for ( const each of others ) back = await Api.restoreVersion( photo.id , each.id ).catch( () => back );
+        if ( back ) this.showIf( back , keep.id );
+      },
+      redo: async () => {
+        let back = null;
+        for ( const each of others ) back = await Api.deleteVersion( photo.id , each.id ).catch( () => back );
+        if ( back ) this.showIf( back , keep.id );
+      },
+    } );
   },
 
   // Crop, rotate, resize: a new version under the selected one.

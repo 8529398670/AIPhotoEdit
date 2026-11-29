@@ -300,6 +300,21 @@ const Api = {
     return this.photoPath( id ) + "/versions/" + encodeURIComponent( versionId ) + "/image" + ( size === "thumb" ? "?size=thumb" : "" );
   },
 
+  // AI edits (photo_edit.js): queued, then asked after until they finish.
+  startEdit( id , fields )     { return this.post( this.photoPath( id ) + "/edits" , fields ); },
+  photoEdits( id )             { return this.request( this.photoPath( id ) + "/edits" ); },
+  edit( editId )               { return this.request( "/api/edits/" + encodeURIComponent( editId ) ); },
+  cancelEdit( editId )         { return this.post( "/api/edits/" + encodeURIComponent( editId ) + "/cancel" ); },
+
+  // Presets: the shared list (owner) and each person's own.
+  presets()                    { return this.request( "/api/presets" ); },
+  presetPath( id , shared )    { return ( shared ? "/api/owner/presets/" : "/api/presets/" ) + encodeURIComponent( id ); },
+  createPreset( label , prompt , shared ) {
+    return this.post( shared ? "/api/owner/presets" : "/api/presets" , { label: label , prompt: prompt } );
+  },
+  deletePreset( id , shared )  { return this.post( this.presetPath( id , shared ) + "/delete" ); },
+  restorePreset( id , shared ) { return this.post( this.presetPath( id , shared ) + "/restore" ); },
+
   // Webhooks (owner only). A test is queued, not sent, by the time this answers.
   webhooks( offset , params )  { return this.request( "/api/owner/webhooks" + this.query( { offset: offset , ...params } ) ); },
   webhookEvents()              { return this.request( "/api/owner/webhooks/events" ); },

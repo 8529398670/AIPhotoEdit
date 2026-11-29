@@ -52,6 +52,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`ai_services`](#ai_services) | [`GET /api/ai`](api.md#get-apiai) | any key | AI services and your allowance |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
+| [`edits_cancel`](#edits_cancel) | [`POST /api/edits/{edit_id}/cancel`](api.md#post-apieditsedit_idcancel) | any key | Stop an AI edit |
+| [`edits_get`](#edits_get) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | An AI edit's progress |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
 | [`files_download_url`](#files_download_url) | [`GET /api/files/{file_id}/download`](api.md#get-apifilesfile_iddownload) | any key | Where to download a file |
@@ -71,6 +73,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`photos_delete`](#photos_delete) | [`POST /api/photos/{photo_id}/delete`](api.md#post-apiphotosphoto_iddelete) | any key | Delete a photo |
 | [`photos_delete_bulk`](#photos_delete_bulk) | [`POST /api/bulk/photos/delete`](api.md#post-apibulkphotosdelete) | any key | Delete a photo, for many at once |
 | [`photos_delete_version`](#photos_delete_version) | [`POST /api/photos/{photo_id}/versions/{version_id}/delete`](api.md#post-apiphotosphoto_idversionsversion_iddelete) | any key | Delete a version |
+| [`photos_edit`](#photos_edit) | [`POST /api/photos/{photo_id}/edits`](api.md#post-apiphotosphoto_idedits) | any key | Edit a photo with AI |
+| [`photos_edits`](#photos_edits) | [`GET /api/photos/{photo_id}/edits`](api.md#get-apiphotosphoto_idedits) | any key | A photo's recent AI edits |
 | [`photos_get`](#photos_get) | [`GET /api/photos/{photo_id}`](api.md#get-apiphotosphoto_id) | any key | One of your photos |
 | [`photos_list`](#photos_list) | [`GET /api/photos`](api.md#get-apiphotos) | any key | List your photos |
 | [`photos_rename`](#photos_rename) | [`POST /api/photos/{photo_id}/rename`](api.md#post-apiphotosphoto_idrename) | any key | Rename a photo |
@@ -78,6 +82,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`photos_restore_bulk`](#photos_restore_bulk) | [`POST /api/bulk/photos/restore`](api.md#post-apibulkphotosrestore) | any key | Restore a deleted photo, for many at once |
 | [`photos_restore_version`](#photos_restore_version) | [`POST /api/photos/{photo_id}/versions/{version_id}/restore`](api.md#post-apiphotosphoto_idversionsversion_idrestore) | any key | Restore a version |
 | [`photos_set_current`](#photos_set_current) | [`POST /api/photos/{photo_id}/current`](api.md#post-apiphotosphoto_idcurrent) | any key | Pick a photo's version |
+| [`presets_create`](#presets_create) | [`POST /api/presets`](api.md#post-apipresets) | any key | Save a preset of your own |
+| [`presets_delete`](#presets_delete) | [`POST /api/presets/{preset_id}/delete`](api.md#post-apipresetspreset_iddelete) | any key | Delete a preset of your own |
+| [`presets_list`](#presets_list) | [`GET /api/presets`](api.md#get-apipresets) | any key | Presets |
+| [`presets_restore`](#presets_restore) | [`POST /api/presets/{preset_id}/restore`](api.md#post-apipresetspreset_idrestore) | any key | Put back a deleted preset |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
@@ -837,6 +845,38 @@ A link that signs your own account in on a browser or another device. An API key
 | `expires_in_minutes` | integer or null | no | 0 to 525600 | 0 never expires. Default auth.login_token_ttl_seconds for a link that works once, auth.multi_use_login_token_ttl_seconds otherwise. |
 | `max_uses` | integer or null | no | 0 to 1000 | Sign-ins the link allows: 1-1000, or 0 for unlimited. Default 1. |
 
+## edits_cancel
+
+A queued edit ends now. A running one stops after the result it is waiting for, and keeps the results it has; results it does not make are handed back to your allowance.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/edits/{edit_id}/cancel`](api.md#post-apieditsedit_idcancel) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit_id` | string | yes |  | The edit's id, from photos_edit or photos_edits. |
+
+## edits_get
+
+Where an edit is: queued, running (made lists the results so far), or finished.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit_id` | string | yes |  | The edit's id, from photos_edit or photos_edits. |
+
 ## files_delete
 
 Move one of your files to the bin. It can be restored for ten minutes; after that it is gone. files_restore brings it back.
@@ -1179,6 +1219,44 @@ Delete a version and every version made from it. It can be restored for ten minu
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
 | `version_id` | string | yes |  | A version's id, from GET /api/photos/{photo_id} (photos_get). |
 
+## photos_edit
+
+Queue an AI edit of one version of a photo. It runs in the background: each result becomes a new version made from version_id as it arrives, and the first becomes the one the photo opens on. Ask GET /api/edits/{edit_id} for its progress. Edits on the shared keys count against your monthly allowance, one per result; results that fail are handed back. Poll edits_get every few seconds until state is done, failed or cancelled; a result takes from a few seconds to a couple of minutes. made lists the new versions.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/photos/{photo_id}/edits`](api.md#post-apiphotosphoto_idedits) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | no | 1 to 4; default `1` | How many results to make side by side, each its own version. |
+| `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
+| `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+| `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |
+| `prompt` | string | no | at most 2000 characters | What to change, in plain words. PhotoCraft's fixes take none. |
+| `provider` | string | yes | 1 to 40 characters | A service id from GET /api/ai (ai_services). |
+| `version_id` | string | yes | 1 to 64 characters | The version to edit from (photos_get lists them). |
+
+## photos_edits
+
+The photo's latest AI edits, newest first: the last 10, plus any still queued or running.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/photos/{photo_id}/edits`](api.md#get-apiphotosphoto_idedits) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+
 ## photos_get
 
 A photo with every version: each one's parent makes the tree, and current is the one it opens on. A version's image is a file of yours: files_download_url with its file_id says where to GET it.
@@ -1299,6 +1377,70 @@ Which version the photo opens on, and which the next edit starts from by default
 |---|---|---|---|---|
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
 | `version_id` | string | yes |  | The version to open on. |
+
+## presets_create
+
+A prompt of yours to reuse with one tap. Up to 50.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/presets`](api.md#post-apipresets) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `label` | string | yes |  | The button's words, 1-40 characters. |
+| `prompt` | string | yes |  | The prompt it fills in, 1-2000 characters. |
+
+## presets_delete
+
+It can be put back for a few minutes with the restore route.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/presets/{preset_id}/delete`](api.md#post-apipresetspreset_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `preset_id` | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
+
+## presets_list
+
+The saved prompts offered beside the prompt box: the shared list, then your own.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/presets`](api.md#get-apipresets) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## presets_restore
+
+Undo for deleting one of your presets, within a few minutes of it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/presets/{preset_id}/restore`](api.md#post-apipresetspreset_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `preset_id` | string | yes |  | A preset's id, from GET /api/presets (presets_list). |
 
 ## rename_account
 

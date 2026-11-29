@@ -75,7 +75,8 @@ PROVIDER = Gemini(
     sends_to="Google",
     key_url="https://aistudio.google.com/apikey",
     models=[
-        Model("gemini-2.5-flash-image", "Nano Banana (fast)", max_images=3, description="Quick and good at keeping faces."),
-        Model("gemini-3-pro-image-preview", "Nano Banana Pro (best)", max_images=6, description="Slower, more careful, better with several people."),
+        Model("gemini-3.1-flash-image", "Gemini 3.1 Flash Image (fast)", max_images=6, description="Quick, and good at keeping faces."),
+        Model("gemini-3-pro-image", "Gemini 3 Pro Image (best)", max_images=6, description="Slower, more careful, better with several people."),
+        Model("gemini-2.5-flash-image", "Nano Banana (older)", max_images=3, description="The first Nano Banana: quick, keeps faces, lower resolution."),
     ],
 )
