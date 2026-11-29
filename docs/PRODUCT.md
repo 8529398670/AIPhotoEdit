@@ -1,0 +1,85 @@
+# AIPhotoEdit: product brief
+
+A friendly place for family and friends with no Photoshop or AI experience to edit
+their own photos. They upload a photo, say what they want, and an AI service (or
+local PhotoCraft) makes the edit. Every edit is kept, so going back is always safe.
+
+The first real job is **adding family members who couldn't attend into the
+green-screen group photos**.
+
+Decided in the interview on 2026-11-29.
+
+## Who and how
+
+- **Users:** family and friends, invited through an invite link in a group chat.
+- **Photos are private until shared.** Only the uploader (and admins) see a photo
+  and its versions until it goes into an album or gets a share link.
+- **Outside services:** the provider is always shown beside the prompt, so people
+  can see where a photo goes. There's no extra consent step.
+
+## Providers and keys
+
+- **Providers:** Google Gemini, OpenAI (gpt-image), Replicate / fal (Flux, SDXL
+  inpainting, background removal), and local **PhotoCraft**
+  (`/usr/local/bin/photocraft-cli`: `run`, `batch`, `serve`, `mcp`) for exact,
+  non-AI steps.
+- **The provider picker is always visible** next to the prompt (provider, then model).
+- **Keys:** the owner adds server keys per provider and chooses who may use them.
+  Anyone can add their own key for a provider, and it is used in place of the
+  server's. Keys are stored encrypted like every record.
+- **Allowance:** each user gets a **monthly AI-edit count** on the server's keys,
+  set per user by the owner. Edits on a person's own key don't count against it.
+  PhotoCraft edits are free.
+
+## Editing
+
+- **Branching history.** Every edit creates a new version (with its prompt,
+  provider, model and inputs). Pick any version and edit from it; the other lines
+  stay as branches you can go back to. Nothing is lost.
+- **One result per prompt by default**, with "more like this" for up to 4
+  variations shown side by side. The person keeps the ones they want.
+- **Other ways to edit:**
+  - **One-tap presets:** saved prompts such as "Christmas background" or "Fix
+    lighting". The owner keeps a shared list, and anyone can save their own.
+  - **Add a second photo** to an edit: a person to insert, or a background to use.
+  - **Crop / rotate / resize**, done locally with no AI.
+- Not now: painting a mask.
+
+## Green-screen inserts (the first real job)
+
+- The test set is 55 group shots against a green cloth. The cloth covers only the
+  top of the frame; below it there is a beige wall and an outlet. Some files are
+  small (965×543).
+- The people to insert are separate shots against a plain white wall, not green,
+  so cutting them out needs **AI background removal**, not a chroma key.
+- **The goal is only to add the missing people.** The background stays as is;
+  swapping it is an ordinary prompt edit if someone wants one.
+- **Both methods:**
+  1. **AI insert:** group photo + person photo + "add her standing at the back
+     right" → Gemini/OpenAI. Most natural lighting and scale, but faces may drift.
+  2. **Place and blend:** cut out the person, drag and resize them onto the photo
+     (exact face), then an optional AI pass to match lighting and shadows.
+- One photo at a time; no batch.
+
+## Results
+
+- Download the full-size image of any version.
+- Share link: view (and download) without an account.
+- Albums others in the family can browse.
+
+## Build order (proposed)
+
+1. **Photos and versions** (done 2026-11-29): upload (on the template's
+   encrypted files, `purpose: "photo"`), a photo page at `/photos/<id>` with
+   the version tree, download, and crop/rotate/flip/resize in the browser
+   (Cropper.js), each saved as a new version. Code: `app/models/photos.py`,
+   `app/routes/photos.py`, `static/js/photo*.js`. Known gap: HEIC photos only
+   open in Safari; other browsers ask for a JPEG.
+2. **Providers and keys:** a provider adapter interface; server keys and personal
+   keys; the owner's per-user monthly allowance; a Gemini adapter first, then
+   OpenAI, Replicate/fal and PhotoCraft.
+3. **Prompt editing:** prompt box + provider picker, edits run as background jobs
+   with live progress, "more like this" up to 4, presets.
+4. **Insert a person:** a second-photo input, AI insert, cutout + drag-to-place +
+   blend.
+5. **Sharing:** albums, share links.

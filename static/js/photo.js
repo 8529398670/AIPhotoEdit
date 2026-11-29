@@ -1,0 +1,255 @@
+// One photo's screen (/photos/<id>): the version being looked at, big, and the
+// history beside it as a tree. Every edit adds a version under the one it was
+// made from, so picking an older version and editing again starts a new branch
+// and keeps the other. Nothing here overwrites anything.
+//
+// Nav gives the id (Nav.param); the screen loads whenever it is opened.
+const Photo = {
+  me: null,
+  photo: null,
+  // The version showing, by id.
+  selected: "",
+  // Bumped by each load, so an answer to an older one is dropped.
+  turn: 0,
+
+  init( me ) {
+    this.me = me;
+    if ( me.files_enabled === false ) return;
+    Dom.show( Dom.get( "photo-panel" ) , true );
+    Dom.onPress( Dom.get( "photo-adjust-button" ) , () => this.adjust() );
+    Dom.onPress( Dom.get( "photo-delete-version" ) , () => this.deleteVersion() );
+    Dom.onPress( Dom.get( "photo-delete" ) , () => this.deletePhoto() );
+    PhotoAdjust.init();
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "photo" ) this.open( Nav.param );
+      else PhotoAdjust.close();
+    } );
+  },
+
+  async open( id ) {
+    if ( this.photo && this.photo.id === id ) {
+      // Back on the same photo: what is shown is still right, but refresh it.
+      await this.load( id , this.selected );
+      return;
+    }
+    PhotoAdjust.close();
+    this.photo = null;
+    Dom.show( Dom.get( "photo-body" ) , false );
+    Dom.show( Dom.get( "photo-missing" ) , false );
+    await this.load( id );
+  },
+
+  // Fetches the photo and shows it, on select if that is still a version.
+  async load( id , select ) {
+    const turn = ++this.turn;
+    let photo;
+    try {
+      photo = await Api.photo( id );
+    } catch ( error ) {
+      if ( turn !== this.turn ) return;
+      if ( error.status === 404 ) {
+        Dom.text( Dom.get( "photo-title" ) , I18n.get( "photo.missing_heading" ) );
+        Dom.show( Dom.get( "photo-body" ) , false );
+        Dom.show( Dom.get( "photo-missing" ) , true );
+        return;
+      }
+      App.showError( error.message );
+      return;
+    }
+    if ( turn !== this.turn ) return;
+    this.show( photo , select );
+  },
+
+  show( photo , select ) {
+    this.photo = photo;
+    const known = ( id ) => id && photo.versions.some( ( version ) => version.id === id );
+    this.selected = known( select ) ? select : photo.current;
+    this.paintTitle();
+    Dom.swap( Dom.get( "photo-tree" ) , this.tree() );
+    this.paintSelected();
+    Dom.show( Dom.get( "photo-missing" ) , false );
+    Dom.show( Dom.get( "photo-body" ) , true );
+  },
+
+  version( id ) {
+    return this.photo.versions.find( ( version ) => version.id === id );
+  },
+
+  // The title edits in place, with undo.
+  paintTitle() {
+    const photo = this.photo;
+    const title = Dom.editable( photo.title , {
+      label: I18n.get( "photo.title_label" ),
+      maxLength: 120,
+      save: async ( value ) => {
+        const previous = photo.title;
+        const renamed = await Api.renamePhoto( photo.id , value );
+        photo.title = renamed.title;
+        document.title = renamed.title + " · " + I18n.get( "app.title" );
+        Undo.record( {
+          label: I18n.get( "undo.photo_renamed" ),
+          screen: null,
+          undo: async () => { await Api.renamePhoto( photo.id , previous ); await this.reloadIf( photo.id ); },
+          redo: async () => { await Api.renamePhoto( photo.id , renamed.title ); await this.reloadIf( photo.id ); },
+        } );
+        return renamed.title;
+      },
+    } );
+    Dom.swap( Dom.get( "photo-title" ) , title );
+    document.title = photo.title + " · " + I18n.get( "app.title" );
+  },
+
+  async reloadIf( id ) {
+    if ( this.photo && this.photo.id === id ) await this.load( id , this.selected );
+  },
+
+  // What a version is, in a few words: "Original", or what an adjust did.
+  describe( version ) {
+    if ( version.op === "upload" ) return I18n.get( "photo.original" );
+    const adjust = version.adjust || {};
+    const parts = [];
+    if ( adjust.crop_width ) parts.push( I18n.get( "photo.did_crop" ) );
+    if ( adjust.rotate ) parts.push( I18n.get( "photo.did_rotate" ).replace( "{degrees}" , adjust.rotate ) );
+    if ( adjust.flip_horizontal || adjust.flip_vertical ) parts.push( I18n.get( "photo.did_flip" ) );
+    if ( adjust.long_edge ) parts.push( I18n.get( "photo.did_resize" ).replace( "{pixels}" , adjust.long_edge ) );
+    return parts.length ? parts.join( ", " ) : I18n.get( "photo.did_adjust" );
+  },
+
+  // The history as nested lists: each version under the one it came from,
+  // oldest first. The selected one is marked; picking another marks it in
+  // place, so the list never rebuilds under the pointer.
+  tree() {
+    const children = {};
+    this.photo.versions.forEach( ( version ) => {
+      const key = version.parent || "";
+      ( children[ key ] = children[ key ] || [] ).push( version );
+    } );
+    const numbers = {};
+    this.photo.versions.forEach( ( version , index ) => { numbers[ version.id ] = index; } );
+    const branch = ( parent , nested ) => Dom.el( "ul" , {
+      class: "list-unstyled mb-0" + ( nested ? " version-children" : " version-tree" ),
+      children: ( children[ parent ] || [] ).map( ( version ) => Dom.el( "li" , { children: [
+        this.node( version , numbers[ version.id ] ),
+        children[ version.id ] ? branch( version.id , true ) : null,
+      ].filter( Boolean ) } ) ),
+    } );
+    return branch( "" , false );
+  },
+
+  node( version , number ) {
+    const label = this.describe( version );
+    return Dom.el( "button" , {
+      class: "version-node",
+      attrs: { type: "button" , "data-version": version.id , "aria-label": label },
+      on: { click: () => this.select( version.id ) },
+      children: [
+        Dom.el( "img" , {
+          class: "version-thumb",
+          attrs: { src: Api.versionImagePath( this.photo.id , version.id , "thumb" ) , alt: "" , loading: "lazy" },
+        } ),
+        Dom.el( "span" , { class: "d-flex flex-column text-start min-w-0" , children: [
+          Dom.el( "span" , { class: "small fw-semibold text-truncate" , text: label } ),
+          Dom.el( "span" , { class: "small text-body-secondary text-truncate" , children: [
+            document.createTextNode( number === 0 ? "" : "#" + number + " · " ),
+            Dom.when( version.created_at ),
+          ] } ),
+        ] } ),
+      ],
+    } );
+  },
+
+  // Picking a version is looking, not changing: no undo step. The photo
+  // remembers it, so it opens there next time.
+  select( id ) {
+    if ( !this.version( id ) || id === this.selected ) return;
+    this.selected = id;
+    this.paintSelected();
+    Api.setCurrentVersion( this.photo.id , id ).catch( () => {} );
+  },
+
+  paintSelected() {
+    const version = this.version( this.selected );
+    Dom.all( "#photo-tree .version-node" ).forEach( ( node ) => {
+      const on = node.getAttribute( "data-version" ) === version.id;
+      node.classList.toggle( "active" , on );
+      if ( on ) node.setAttribute( "aria-current" , "true" );
+      else node.removeAttribute( "aria-current" );
+    } );
+    const image = Dom.get( "photo-image" );
+    image.src = Api.versionImagePath( this.photo.id , version.id , "full" );
+    image.alt = this.photo.title;
+    Dom.text( Dom.get( "photo-caption" ) , I18n.get( "photo.caption" )
+      .replace( "{label}" , this.describe( version ) )
+      .replace( "{width}" , version.width )
+      .replace( "{height}" , version.height ) );
+    const download = Dom.get( "photo-download" );
+    download.href = Api.fileDownloadPath( version.file_id );
+    Dom.show( Dom.get( "photo-delete-version" ) , version.parent !== null );
+  },
+
+  // Crop, rotate, resize: a new version under the selected one.
+  adjust() {
+    const photo = this.photo;
+    const parent = this.version( this.selected );
+    PhotoAdjust.open( photo , parent , async ( result ) => {
+      const name = photo.title + "-" + ( photo.versions.length + 1 ) + result.extension;
+      const image = await PhotoImages.prepare( result.blob , name , result.progress , null , result.canvas );
+      let made;
+      try {
+        made = await Api.addVersion( photo.id , Object.assign( { parent_id: parent.id , op: "adjust" , adjust: result.adjust } , image ) );
+      } catch ( error ) {
+        await Api.deleteFile( image.file_id ).catch( () => {} );
+        await Api.deleteFile( image.thumb_id ).catch( () => {} );
+        throw error;
+      }
+      this.show( made , made.version_id );
+      Undo.record( {
+        label: I18n.get( "undo.version_added" ),
+        screen: null,
+        undo: async () => { const back = await Api.deleteVersion( photo.id , made.version_id ); this.showIf( back , parent.id ); },
+        redo: async () => { const back = await Api.restoreVersion( photo.id , made.version_id ); this.showIf( back , made.version_id ); },
+      } );
+    } );
+  },
+
+  // An undo's answer, shown only if that photo is still the one on screen.
+  showIf( photo , select ) {
+    if ( this.photo && this.photo.id === photo.id ) this.show( photo , select );
+  },
+
+  // The selected version and everything made from it, with undo.
+  async deleteVersion() {
+    const photo = this.photo;
+    const version = this.version( this.selected );
+    if ( !version || version.parent === null ) return;
+    const after = await Api.deleteVersion( photo.id , version.id ).catch( ( error ) => { App.showError( error.message ); } );
+    if ( !after ) return;
+    this.show( after , version.parent );
+    Undo.record( {
+      label: I18n.get( "undo.version_deleted" ),
+      toast: true,
+      screen: null,
+      undo: async () => { const back = await Api.restoreVersion( photo.id , version.id ); this.showIf( back , version.id ); },
+      redo: async () => { const back = await Api.deleteVersion( photo.id , version.id ); this.showIf( back , version.parent ); },
+    } );
+  },
+
+  async deletePhoto() {
+    const photo = this.photo;
+    try {
+      await Api.deletePhoto( photo.id );
+    } catch ( error ) {
+      App.showError( error.message );
+      return;
+    }
+    this.photo = null;
+    Nav.go( "/photos" );
+    Undo.record( {
+      label: I18n.get( "undo.photo_deleted" ),
+      toast: true,
+      screen: null,
+      undo: async () => { await Api.restorePhoto( photo.id ); Nav.go( "/photos/" + photo.id ); },
+      redo: async () => { await Api.deletePhoto( photo.id ); Nav.go( "/photos" ); },
+    } );
+  },
+};
