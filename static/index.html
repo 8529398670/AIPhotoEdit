@@ -45,6 +45,8 @@
       <div id="nav-photo" class="nav-photo d-flex align-items-center gap-2 min-w-0" hidden>
         <a href="/photos" class="btn btn-link app-icon-button nav-photo-back text-decoration-none" data-i18n-attr="title:photo.back,aria-label:photo.back"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-xl-inline ms-1" data-i18n="photo.back"></span></a>
         <h1 id="photo-title" class="nav-photo-title text-truncate mb-0"></h1>
+        <!-- The photo's tools sit here on a wide screen (photo.js placeTools). -->
+        <div id="nav-photo-tools" class="nav-photo-tools"></div>
       </div>
       <div class="me-auto"></div>
       <div id="app-nav" class="d-flex align-items-center gap-1" hidden>
@@ -232,8 +234,9 @@
         <!-- Your photos: add more, and a tile for each that opens it. The app
              opens here. See photos.js. -->
         <section class="view view-wide" data-view="photos" data-path="/photos" id="photos-panel" hidden>
-          <h2 class="view-title" data-i18n="photos.heading"></h2>
-          <p class="view-description" data-i18n="photos.description"></p>
+          <!-- Not shown, but still names the browser tab and takes the focus
+               for a screen reader (Nav.announce). -->
+          <h2 class="view-title visually-hidden" data-i18n="photos.heading"></h2>
 
           <section class="card" data-write>
             <div class="card-body">
@@ -295,25 +298,9 @@
                   </div>
                   <p id="photo-caption" class="small text-body-secondary mt-2 mb-1"></p>
                   <p id="photo-prompt" class="small fst-italic text-break mb-1" hidden></p>
-                  <div class="mb-3"></div>
-                  <div id="photo-results" class="mb-3" hidden>
+                  <div id="photo-results" class="mt-3" hidden>
                     <div class="small text-body-secondary mb-1" data-i18n="edit.results_heading"></div>
                     <div id="photo-results-grid" class="row row-cols-2 row-cols-md-4 g-2"></div>
-                  </div>
-                  <div class="d-flex flex-wrap gap-2">
-                    <!-- The history as a tree, in a dropdown so the photo keeps the room. -->
-                    <div class="dropdown">
-                      <button id="photo-history-button" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-clock-history" aria-hidden="true"></i> <span data-i18n="photo.history_heading"></span> <span id="photo-history-count" class="badge text-bg-secondary"></span></button>
-                      <div class="dropdown-menu photo-history-menu p-2">
-                        <p class="small text-body-secondary px-1" data-i18n="photo.history_hint"></p>
-                        <div id="photo-tree"></div>
-                      </div>
-                    </div>
-                    <button id="photo-adjust-button" type="button" class="btn btn-primary" data-write><i class="bi bi-crop" aria-hidden="true"></i> <span data-i18n="photo.adjust_button"></span></button>
-                    <button id="photo-more" type="button" class="btn btn-outline-primary" data-write hidden><i class="bi bi-images" aria-hidden="true"></i> <span data-i18n="edit.more_like_this"></span></button>
-                    <a id="photo-download" class="btn btn-outline-secondary" download><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="photo.download_button"></span></a>
-                    <button id="photo-delete-version" type="button" class="btn btn-outline-danger" data-write><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="photo.delete_version_button"></span></button>
-                    <button id="photo-delete" type="button" class="btn btn-outline-danger ms-sm-auto" data-write><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="photo.delete_button"></span></button>
                   </div>
                 </div>
               </section>
@@ -358,6 +345,27 @@
                   </div>
                 </div>
               </section>
+            </div>
+
+            <!-- What can be done with the version showing. photo.js (placeTools)
+                 keeps this in the top bar on a wide screen, icons only, and
+                 here, between the photo and Edit with AI, on a narrow one. -->
+            <div id="photo-tools-slot" class="col-12 d-lg-none">
+              <div id="photo-tools" class="photo-tools d-flex flex-wrap align-items-center gap-2">
+                <!-- The history as a tree, in a dropdown so the photo keeps the room. -->
+                <div class="dropdown">
+                  <button id="photo-history-button" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-i18n-attr="title:photo.history_heading"><i class="bi bi-clock-history" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.history_heading"></span> <span id="photo-history-count" class="badge text-bg-secondary"></span></button>
+                  <div class="dropdown-menu photo-history-menu p-2">
+                    <p class="small text-body-secondary px-1" data-i18n="photo.history_hint"></p>
+                    <div id="photo-tree"></div>
+                  </div>
+                </div>
+                <button id="photo-adjust-button" type="button" class="btn btn-primary" data-write data-i18n-attr="title:photo.adjust_button"><i class="bi bi-crop" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.adjust_button"></span></button>
+                <button id="photo-more" type="button" class="btn btn-outline-primary" data-write hidden data-i18n-attr="title:edit.more_like_this"><i class="bi bi-images" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="edit.more_like_this"></span></button>
+                <a id="photo-download" class="btn btn-outline-secondary" download data-i18n-attr="title:photo.download_button"><i class="bi bi-download" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.download_button"></span></a>
+                <button id="photo-delete-version" type="button" class="btn btn-outline-danger" data-write data-i18n-attr="title:photo.delete_version_button"><i class="bi bi-trash" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.delete_version_button"></span></button>
+                <button id="photo-delete" type="button" class="btn btn-outline-danger" data-write data-i18n-attr="title:photo.delete_button"><i class="bi bi-trash-fill" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.delete_button"></span></button>
+              </div>
             </div>
 
             <div id="photo-side" class="col-lg-6">

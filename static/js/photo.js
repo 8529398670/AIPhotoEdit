@@ -20,6 +20,11 @@ const Photo = {
     Dom.onPress( Dom.get( "photo-delete-version" ) , () => this.deleteVersion() );
     Dom.onPress( Dom.get( "photo-delete" ) , () => this.deletePhoto() );
     Dom.onPress( Dom.get( "photo-more" ) , () => PhotoEdit.moreLikeThis( this.version( this.selected ) ) );
+    // The tools live in the top bar on a wide screen, and between the photo
+    // and Edit with AI on a narrow one (the same breakpoint as the columns).
+    this.wide = window.matchMedia( "(min-width: 992px)" );
+    this.wide.addEventListener( "change" , () => this.placeTools() );
+    this.placeTools();
     PhotoAdjust.init();
     PhotoEdit.init( me );
     window.addEventListener( "nav" , ( event ) => {
@@ -30,7 +35,13 @@ const Photo = {
     } );
   },
 
-  async open( id ) {
+  placeTools() {
+    const tools = Dom.get( "photo-tools" );
+    const home = this.wide.matches ? Dom.get( "nav-photo-tools" ) : Dom.get( "photo-tools-slot" );
+    if ( tools.parentElement !== home ) home.appendChild( tools );
+  },
+
+    async open( id ) {
     if ( this.photo && this.photo.id === id ) {
       // Back on the same photo: what is shown is still right, but refresh it.
       await this.load( id , this.selected );

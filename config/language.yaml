@@ -670,7 +670,6 @@ files:
 # image (photo_images.js).
 photos:
   heading: "Photos"
-  description: "Add a photo, then open it to edit. Every change is kept as a new version, so you can always go back."
   add_heading: "Add photos"
   add_label: "Choose photos"
   drop_hint: "Or drop photos anywhere on this screen. JPEG, PNG, WebP and GIF work everywhere."
