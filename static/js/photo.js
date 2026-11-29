@@ -29,7 +29,11 @@ const Photo = {
     PhotoEdit.init( me );
     window.addEventListener( "nav" , ( event ) => {
       // The way back and the title sit in the top bar on this screen only.
-      Dom.show( Dom.get( "nav-photo" ) , event.detail.screen === "photo" );
+      const onPhoto = event.detail.screen === "photo";
+      Dom.show( Dom.get( "nav-photo" ) , onPhoto );
+      // On a phone the photo's title needs the bar more than the app's name.
+      Dom.get( "nav-brand" ).classList.toggle( "d-none" , onPhoto );
+      Dom.get( "nav-brand" ).classList.toggle( "d-md-inline-block" , onPhoto );
       if ( event.detail.screen === "photo" ) this.open( Nav.param );
       else PhotoAdjust.close();
     } );
@@ -39,6 +43,9 @@ const Photo = {
     const tools = Dom.get( "photo-tools" );
     const home = this.wide.matches ? Dom.get( "nav-photo-tools" ) : Dom.get( "photo-tools-slot" );
     if ( tools.parentElement !== home ) home.appendChild( tools );
+    // One line in the bar; free to wrap in the row under the photo.
+    tools.classList.toggle( "flex-wrap" , !this.wide.matches );
+    tools.classList.toggle( "flex-nowrap" , this.wide.matches );
   },
 
     async open( id ) {

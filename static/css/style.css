@@ -814,41 +814,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 }
 .photo-busy[hidden] { display: none; }
 .ai-busy #photo-ai-form, .ai-busy #photo-results, .ai-busy #photo-tree { opacity: 0.55; pointer-events: none; }
-/* The photo's title and the way back, in the top bar (photo.js). */
-.nav-photo { flex: 0 1 auto; }
-/* The photo's tools, wherever they sit: the 44px tap floor (above) makes a
-   button taller than its text, so the label is centred in it rather than
-   left at the top. */
-.photo-tools .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; }
-/* History's version count and arrow, centred on the word rather than sitting
-   on Bootstrap's text baseline. */
-.photo-tools .btn .badge { display: inline-flex; align-items: center; justify-content: center; height: 1.25rem; min-width: 1.25rem; padding: 0 0.4rem; font-size: 0.75rem; line-height: 1; margin: 0; top: 0; }
-.photo-tools .dropdown-toggle::after { margin-left: 0; vertical-align: 0; align-self: center; }
-/* In the top bar: one height, one size of text, everything on one line with
-   the way back and the title. Icons only, each named by its tooltip; the
-   labels come back where the bar has room for them. */
-.nav-photo { gap: 0.5rem !important; }
-.nav-photo-tools { flex: none; }
-.nav-photo-tools .photo-tools { flex-wrap: nowrap !important; gap: 0.375rem !important; }
-.nav-photo-tools .photo-tools .btn,
-.app-navbar .nav-photo-back {
-  height: 2.25rem; min-height: 0; padding: 0 0.625rem; font-size: 0.875rem; font-weight: 500; line-height: 1;
-}
-.nav-photo-tools .photo-tools .btn .bi { font-size: 1rem; line-height: 1; }
-.app-navbar .nav-photo-back { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.9375rem; }
-.app-navbar .nav-photo-back .bi { font-size: 1.125rem; }
-.nav-photo-title { display: flex; align-items: center; font-size: 1rem; line-height: 1; }
-.nav-photo-title .inline-edit { align-items: center; padding: 0; }
-.nav-photo-tools .photo-tool-label { display: none; }
-@media (min-width: 1800px) {
-  .nav-photo-tools .photo-tool-label { display: inline; }
-}
-@media (max-width: 767.98px) {
-  /* On a phone the photo's title needs the bar more than the app's name does. */
-  .app-navbar:has(#nav-photo:not([hidden])) .navbar-brand { display: none; }
-  .nav-photo { flex: 1 1 0; }
-}
-.nav-photo-title { font-weight: 600; color: var(--app-bar-text); }
+/* The photo's title in the top bar (photo.js): the bar's text color, and a
+   long title cut short rather than pushing the tools off the bar. */
+.nav-photo-title { color: var(--app-bar-text); }
 .nav-photo-title .inline-edit { max-width: 100%; white-space: nowrap; }
 .nav-photo-title .inline-edit-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .photo-adjust-stage { height: 60vh; min-height: 18rem; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); overflow: hidden; }

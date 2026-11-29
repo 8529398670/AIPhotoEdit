@@ -38,15 +38,15 @@
         <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       <!-- The app's name is the way home, from any screen. -->
-      <a href="/" class="navbar-brand fw-semibold" data-i18n="app.title"></a>
+      <a id="nav-brand" href="/" class="navbar-brand fw-semibold" data-i18n="app.title"></a>
       <!-- On one photo's screen: the way back to all photos and the photo's
            title (edits in place), up here so the photo gets the room. Shown
            by photo.js only while that screen is open. -->
-      <div id="nav-photo" class="nav-photo d-flex align-items-center gap-2 min-w-0" hidden>
-        <a href="/photos" class="btn btn-link app-icon-button nav-photo-back text-decoration-none" data-i18n-attr="title:photo.back,aria-label:photo.back"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-xl-inline" data-i18n="photo.back"></span></a>
-        <h1 id="photo-title" class="nav-photo-title text-truncate mb-0"></h1>
+      <div id="nav-photo" class="d-flex align-items-center gap-2 min-w-0 flex-grow-1 flex-lg-grow-0" hidden>
+        <a href="/photos" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 flex-shrink-0" data-i18n-attr="title:photo.back,aria-label:photo.back"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-xl-inline" data-i18n="photo.back"></span></a>
+        <h1 id="photo-title" class="nav-photo-title fs-6 fw-semibold text-truncate mb-0"></h1>
         <!-- The photo's tools sit here on a wide screen (photo.js placeTools). -->
-        <div id="nav-photo-tools" class="nav-photo-tools"></div>
+        <div id="nav-photo-tools" class="flex-shrink-0"></div>
       </div>
       <div class="me-auto"></div>
       <div id="app-nav" class="d-flex align-items-center gap-1" hidden>
@@ -351,20 +351,20 @@
                  keeps this in the top bar on a wide screen, icons only, and
                  here, between the photo and Edit with AI, on a narrow one. -->
             <div id="photo-tools-slot" class="col-12 d-lg-none">
-              <div id="photo-tools" class="photo-tools d-flex flex-wrap align-items-center gap-2">
+              <div id="photo-tools" class="d-flex flex-wrap align-items-center gap-2">
                 <!-- The history as a tree, in a dropdown so the photo keeps the room. -->
                 <div class="dropdown">
-                  <button id="photo-history-button" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-i18n-attr="title:photo.history_heading"><i class="bi bi-clock-history" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.history_heading"></span> <span id="photo-history-count" class="badge text-bg-secondary"></span></button>
+                  <button id="photo-history-button" type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-1" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-i18n-attr="title:photo.history_heading"><i class="bi bi-clock-history" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.history_heading"></span> <span id="photo-history-count" class="badge text-bg-secondary top-0"></span></button>
                   <div class="dropdown-menu photo-history-menu p-2">
                     <p class="small text-body-secondary px-1" data-i18n="photo.history_hint"></p>
                     <div id="photo-tree"></div>
                   </div>
                 </div>
-                <button id="photo-adjust-button" type="button" class="btn btn-primary" data-write data-i18n-attr="title:photo.adjust_button"><i class="bi bi-crop" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.adjust_button"></span></button>
-                <button id="photo-more" type="button" class="btn btn-outline-primary" data-write hidden data-i18n-attr="title:edit.more_like_this"><i class="bi bi-images" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="edit.more_like_this"></span></button>
-                <a id="photo-download" class="btn btn-outline-secondary" download data-i18n-attr="title:photo.download_button"><i class="bi bi-download" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.download_button"></span></a>
-                <button id="photo-delete-version" type="button" class="btn btn-outline-danger" data-write data-i18n-attr="title:photo.delete_version_button"><i class="bi bi-trash" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.delete_version_button"></span></button>
-                <button id="photo-delete" type="button" class="btn btn-outline-danger" data-write data-i18n-attr="title:photo.delete_button"><i class="bi bi-trash-fill" aria-hidden="true"></i> <span class="photo-tool-label" data-i18n="photo.delete_button"></span></button>
+                <button id="photo-adjust-button" type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.adjust_button"><i class="bi bi-crop" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.adjust_button"></span></button>
+                <button id="photo-more" type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" data-write hidden data-i18n-attr="title:edit.more_like_this"><i class="bi bi-images" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="edit.more_like_this"></span></button>
+                <a id="photo-download" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" download data-i18n-attr="title:photo.download_button"><i class="bi bi-download" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.download_button"></span></a>
+                <button id="photo-delete-version" type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.delete_version_button"><i class="bi bi-trash" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.delete_version_button"></span></button>
+                <button id="photo-delete" type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.delete_button"><i class="bi bi-trash-fill" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.delete_button"></span></button>
               </div>
             </div>
 
