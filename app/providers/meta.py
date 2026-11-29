@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 
 from app.providers import http
-from app.providers.base import FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, get_json, image_from, short, status_error
 from app.providers.replicate import fetch_result
 
 BASE = "https://api.meta.ai/v1"
@@ -31,6 +31,19 @@ class Meta(Provider):
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
         if reply.status != 200:
             raise status_error(reply.status, _error(reply)[0], SERVICE)
+
+    new_max_images = 10
+
+    def discover(self, key: str) -> list[Found]:
+        """The Muse image models on the account (the list mirrors OpenAI's)."""
+        data = get_json(f"{BASE}/models", {"Authorization": f"Bearer {key}"}, SERVICE, lambda reply: _error(reply)[0])
+        found = []
+        for model in data.get("data") or data.get("models") or []:
+            name = str(model.get("id") or model.get("name") or "")
+            if "image" not in name.lower():
+                continue
+            found.append(Found(name, str(model.get("display_name") or name), short(model.get("description", "")), date_part(model.get("shutdown_date") or model.get("deprecation_date"))))
+        return found
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         payload = {

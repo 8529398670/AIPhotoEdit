@@ -7,7 +7,9 @@ from __future__ import annotations
 import base64
 
 from app.providers import http
-from app.providers.base import FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+import re
+
+from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, get_json, image_from, status_error
 
 BASE = "https://api.openai.com/v1"
 SERVICE = "OpenAI"
@@ -21,6 +23,12 @@ def _error(reply: http.Reply) -> tuple[str, str]:
     return reply.body[:200].decode("utf-8", "replace"), ""
 
 
+def _pretty(name: str) -> str:
+    """gpt-image-2.6-flare -> GPT Image 2.6 Flare."""
+    words = ["ChatGPT" if word == "chatgpt" else "GPT" if word == "gpt" else word for word in name.split("-")]
+    return " ".join(word if word[:1].isupper() or word[:1].isdigit() else word.capitalize() for word in words)
+
+
 class OpenAI(Provider):
     def check(self, key: str) -> None:
         try:
@@ -29,6 +37,21 @@ class OpenAI(Provider):
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
         if reply.status != 200:
             raise status_error(reply.status, _error(reply)[0], SERVICE)
+
+    new_max_images = 4
+
+    def discover(self, key: str) -> list[Found]:
+        """Every gpt-image model on the account. Dated snapshots
+        (gpt-image-2-2026-04-21) are left out: the plain name is the same
+        model, kept current."""
+        data = get_json(f"{BASE}/models", {"Authorization": f"Bearer {key}"}, SERVICE, lambda reply: _error(reply)[0])
+        found = []
+        for model in data.get("data") or []:
+            name = str(model.get("id", ""))
+            if "image" not in name or name.startswith(("dall-e", "tts", "whisper")) or re.search(r"-\d{4}-\d{2}-\d{2}$", name):
+                continue
+            found.append(Found(name, _pretty(name), "", date_part(model.get("shutdown_date"))))
+        return sorted(found, key=lambda each: each.id, reverse=True)
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         files = [("image[]", f"image{index}.{EXTENSIONS.get(image.type, 'png')}", image.type, image.data) for index, image in enumerate(images)]

@@ -8,6 +8,7 @@ returns images or raises ProviderError with a message a person can read.
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass, field
 
 from app.models.photos import sniff
@@ -48,6 +49,27 @@ class Model:
     # Whether the prompt is used. PhotoCraft's recipes take none.
     prompt: bool = True
     description: str = ""
+    # Replicate and fal name the image input differently per model: the
+    # field the image(s) go in, and whether it takes a list.
+    input: str = ""
+    many: bool = False
+    # Replicate: the version to run, for a model that is not one of its
+    # official ones (those run by name).
+    version: str = ""
+
+
+@dataclass
+class Found:
+    """A model a service's own list offers, from a refresh. Not offered to
+    anyone until the owner adds it (app/models/ai_models.py)."""
+    id: str
+    label: str
+    description: str = ""
+    # When the service says it goes away (YYYY-MM-DD), or "".
+    retires: str = ""
+    # In the service's list but unlikely to be an editor (an upscaler, say):
+    # not shown as new, but its being there means a model is not gone.
+    hidden: bool = False
 
 
 @dataclass
@@ -67,6 +89,24 @@ class Provider:
     def check(self, key: str) -> None:
         """Raises ProviderError(kind=FAIL_KEY) when the provider refuses the key."""
         raise NotImplementedError
+
+    # Services change their models every few months, so the list above is
+    # only where a new server starts: the owner refreshes it from the service.
+    can_discover: bool = True
+
+    def discover(self, key: str) -> list[Found]:
+        """The image-editing models the service offers this key now, best
+        guess first. A name does not prove a model makes pictures, which is
+        what the owner's Test is for."""
+        raise NotImplementedError
+
+    def describe(self, key: str, found: Found) -> Model:
+        """A model to offer, from one the owner picked. Most services take
+        every model the same way; Replicate and fal look up its inputs."""
+        return Model(found.id, found.label or found.id, max_images=self.new_max_images, description=found.description)
+
+    # How many photos a model found by a refresh is offered with.
+    new_max_images: int = 1
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         """One new image. Several results are several calls (run.py), which
@@ -102,3 +142,57 @@ def status_error(status: int, detail: str, service: str) -> ProviderError:
     if status == 429 or status in (502, 503, 504):
         return ProviderError(f"{service} is busy right now; try again in a minute" + (f" ({detail})" if detail else ""), FAIL_BUSY)
     return ProviderError(f"{service} answered {status}" + (f": {detail}" if detail else ""))
+
+
+def short(text: str, limit: int = 200) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def date_part(value: object) -> str:
+    """YYYY-MM-DD from a date, a timestamp string or epoch seconds, or ""."""
+    if isinstance(value, (int, float)) and value > 0:
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d")
+    match = re.match(r"\d{4}-\d{2}-\d{2}", str(value or ""))
+    return match.group(0) if match else ""
+
+
+def get_json(url: str, headers: dict[str, str], service: str, read=None):  # noqa: ANN001, ANN201
+    """GET a vendor's JSON, or ProviderError. read is the error reader."""
+    from app.providers import http
+    try:
+        reply = http.request("GET", url, headers, timeout=60)
+    except http.HttpError as error:
+        raise ProviderError(f"could not reach {service}: {error}") from error
+    if reply.status != 200:
+        raise status_error(reply.status, read(reply) if read else reply.body[:200].decode("utf-8", "replace"), service)
+    data = reply.json()
+    if not isinstance(data, dict):
+        raise ProviderError(f"{service} sent back a list it did not explain")
+    return data
+
+
+def image_input(schema: dict) -> tuple[str, bool, int]:
+    """From a model's OpenAPI input schema: the field its photo(s) go in,
+    whether it takes a list, and how many it takes. ("", False, 0) if none.
+    A field called image_url(s) / input_image(s) / image_input wins over any
+    other with "image" in its name; masks and references to a style do not."""
+    properties = schema.get("properties") or {}
+    best: tuple[int, str, bool, int] | None = None
+    for name, spec in properties.items():
+        lowered = name.lower()
+        if "image" not in lowered or any(word in lowered for word in ("mask", "style", "size", "format", "num_", "resolution", "aspect", "prompt", "safety")):
+            continue
+        spec = spec if isinstance(spec, dict) else {}
+        kinds = [spec] + [each for each in spec.get("anyOf") or [] if isinstance(each, dict)]
+        many = any(each.get("type") == "array" for each in kinds)
+        limit = next((each.get("maxItems") for each in kinds if isinstance(each.get("maxItems"), int)), 0)
+        rank = 0 if lowered in ("image_url", "image_urls", "input_image", "input_images", "image_input", "image") else 1
+        if name in (schema.get("required") or []):
+            rank -= 1
+        if best is None or rank < best[0]:
+            best = (rank, name, many, limit if many else 1)
+    if best is None:
+        return "", False, 0
+    return best[1], best[2], best[3] or (4 if best[2] else 1)

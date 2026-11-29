@@ -3859,6 +3859,11 @@ Text, as `text/plain`.
 | POST | [`/api/owner/ai/keys/{provider}`](#post-apiowneraikeysprovider) | Add the shared key for a service | browser session only, the owner |
 | POST | [`/api/owner/ai/keys/{provider}/delete`](#post-apiowneraikeysproviderdelete) | Remove the shared key for a service | browser session only, the owner |
 | POST | [`/api/owner/ai/keys/{provider}/restore`](#post-apiowneraikeysproviderrestore) | Put back the removed shared key | browser session only, the owner |
+| GET | [`/api/owner/ai/models`](#get-apiowneraimodels) | Models each AI service offers here | browser session only, the owner |
+| POST | [`/api/owner/ai/models/{provider}/add`](#post-apiowneraimodelsprovideradd) | Offer a model | browser session only, the owner |
+| POST | [`/api/owner/ai/models/{provider}/refresh`](#post-apiowneraimodelsproviderrefresh) | Refresh a service's model list | browser session only, the owner |
+| POST | [`/api/owner/ai/models/{provider}/switch`](#post-apiowneraimodelsproviderswitch) | Switch a model on or off | browser session only, the owner |
+| POST | [`/api/owner/ai/models/{provider}/test`](#post-apiowneraimodelsprovidertest) | Test a model | browser session only, the owner |
 | POST | [`/api/owner/ai/people/{user_id}`](#post-apiowneraipeopleuser_id) | Set one person's monthly allowance | browser session only, the owner |
 
 ### GET /api/ai
@@ -4077,6 +4082,133 @@ Undo for removing the shared key, within a few minutes of it.
 **Reply 200**: Success
 
 [`AiOwner`](#aiowner).
+
+### GET /api/owner/ai/models
+
+Models each AI service offers here
+
+For each service: the models in everyone's picker (and the ones switched off), and what the service's own list had at the last refresh that is not here yet.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`AiOwnerModels`](#aiownermodels).
+
+### POST /api/owner/ai/models/{provider}/add
+
+Offer a model
+
+Adds a model to everyone's picker: one the last refresh found, or any id typed by hand. For Replicate and fal this reads the model's inputs from the service first. Test it before relying on it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `model` | string | yes | 1 to 200 characters | The model's id, as the service names it. |
+
+**Reply 200**: Success
+
+[`AiOwnerModels`](#aiownermodels).
+
+### POST /api/owner/ai/models/{provider}/refresh
+
+Refresh a service's model list
+
+Asks the service, through the shared key (or the owner's own), which image models it offers now. Adds nothing by itself: new ones are listed for the owner to add. A weekly job does the same.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`AiOwnerModels`](#aiownermodels).
+
+### POST /api/owner/ai/models/{provider}/switch
+
+Switch a model on or off
+
+Off takes it out of everyone's picker (an edit already queued on it fails); on puts it back. At least one model stays on.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `model` | string | yes | 1 to 200 characters | The model's id, as the service names it. |
+| `on` | boolean | yes |  | true offers it in everyone's picker; false takes it out. |
+
+**Reply 200**: Success
+
+[`AiOwnerModels`](#aiownermodels).
+
+### POST /api/owner/ai/models/{provider}/test
+
+Test a model
+
+One real edit of a small test picture, on the shared key (or the owner's own), to see whether the model sends a picture back. It costs what one edit costs and is not counted against any allowance.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `model` | string | yes | 1 to 200 characters | The model's id, as the service names it. |
+
+**Reply 200**: Success
+
+[`AiOwnerModels`](#aiownermodels).
 
 ### POST /api/owner/ai/people/{user_id}
 
@@ -4829,6 +4961,15 @@ The shapes the routes above refer to by name.
 | `month` | string | yes |  | The calendar month counted, YYYY-MM (UTC). |
 | `used` | integer | yes |  |  |
 
+### AiFoundModel
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `description` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `retires` | string | yes |  |  |
+
 ### AiKey
 
 | Field | Type | Required | Limits | Description |
@@ -4848,6 +4989,28 @@ The shapes the routes above refer to by name.
 | `max_images` | integer | yes |  | How many photos one edit takes: the photo, then any to add. |
 | `prompt` | boolean | yes |  | Whether it uses the prompt. PhotoCraft's fixes do not. |
 
+### AiModelTest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `note` | string | yes |  | What happened, in a line: how long it took, or the service's refusal. |
+| `ok` | boolean | yes |  | Whether the model sent a picture back. |
+
+### AiOwnedModel
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `builtin` | boolean | yes |  | Came with the app, rather than added from a refresh. |
+| `description` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `listed` | boolean or null | yes |  | Whether the service's list still has it at the last refresh; null before any refresh. |
+| `max_images` | integer | yes |  |  |
+| `on` | boolean | yes |  | Offered in everyone's picker. |
+| `retires` | string | yes |  | When the service says it goes away, YYYY-MM-DD, or "". |
+| `test` | [`AiModelTest`](#aimodeltest) or null | yes |  | The owner's last Test of it. |
+
 ### AiOwner
 
 | Field | Type | Required | Limits | Description |
@@ -4856,6 +5019,12 @@ The shapes the routes above refer to by name.
 | `keys` | array of [`AiSharedKey`](#aisharedkey) | yes |  |  |
 | `month` | string | yes |  |  |
 | `people` | array of [`AiPersonAllowance`](#aipersonallowance) | yes |  |  |
+
+### AiOwnerModels
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `services` | array of [`AiServiceModels`](#aiservicemodels) | yes |  |  |
 
 ### AiPersonAllowance
 
@@ -4883,6 +5052,19 @@ The shapes the routes above refer to by name.
 | `sends_to` | string | yes |  | Who receives the photo, to show beside the picker. |
 | `shared_key` | boolean | yes |  | Whether the owner has added a key everyone may use. |
 | `uses` | string | yes | one of `own`, `server`, `none`, `` | Whose key your edits would use: yours, the shared one (counted), none needed, or "" for not set up. |
+
+### AiServiceModels
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `can_refresh` | boolean | yes |  | Whether the service has a list to refresh from (PhotoCraft does not). |
+| `has_key` | boolean | yes |  | Whether there is a key to ask with: the shared one or the owner's own. |
+| `label` | string | yes |  |  |
+| `models` | array of [`AiOwnedModel`](#aiownedmodel) | yes |  |  |
+| `new` | array of [`AiFoundModel`](#aifoundmodel) | yes |  | What the last refresh found that is not here yet, best guess first. |
+| `provider` | string | yes |  |  |
+| `refresh_error` | string | yes |  | Why the last refresh failed; empty when it worked. |
+| `refreshed_at` | string (date-time) or null | yes |  |  |
 
 ### AiSharedKey
 

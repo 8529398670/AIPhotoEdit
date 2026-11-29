@@ -22,6 +22,7 @@ from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
 from app.models import RestoreError, to_iso
 from app.models import ai_keys as models
+from app.models import ai_models
 from app.models import users
 from app.providers import BY_ID, KEYED, PROVIDERS, offered
 from app.providers.base import FAIL_KEY, ProviderError
@@ -113,7 +114,7 @@ def status_of(request: Request) -> AiStatus:
             sends_to=provider.sends_to,
             needs_key=provider.needs_key,
             key_url=provider.key_url,
-            models=[AiModel(id=model.id, label=model.label, max_images=model.max_images, prompt=model.prompt, description=model.description) for model in provider.models],
+            models=[AiModel(id=model.id, label=model.label, max_images=model.max_images, prompt=model.prompt, description=model.description) for model in ai_models.models_of(store, provider)],
             own_key=None if mine is None else _key_row(mine),
             shared_key=provider.id in shared,
             uses=uses,  # type: ignore[arg-type]
@@ -347,3 +348,184 @@ def set_allowance(request: Request, body: SetAllowance) -> OwnerAi:
     models.set_monthly(store, body.user_id, body.monthly)
     audit(request, KIND_ADMIN, "AI allowance set", {"user_id": body.user_id, "monthly": body.monthly})
     return owner_view(request)
+
+
+# -- the models each service offers ------------------------------------------
+
+
+class AiTest(Reply):
+    api_name: ClassVar[str] = "AiModelTest"
+    ok: Annotated[bool, Meta(description="Whether the model sent a picture back.")]
+    note: Annotated[str, Meta(description="What happened, in a line: how long it took, or the service's refusal.")]
+    at: DateTime
+
+
+class OwnedModel(Reply):
+    api_name: ClassVar[str] = "AiOwnedModel"
+    id: str
+    label: str
+    description: str
+    max_images: int
+    on: Annotated[bool, Meta(description="Offered in everyone's picker.")]
+    builtin: Annotated[bool, Meta(description="Came with the app, rather than added from a refresh.")]
+    listed: Annotated[
+        bool | None,
+        Meta(description="Whether the service's list still has it at the last refresh; null before any refresh."),
+    ]
+    retires: Annotated[str, Meta(description="When the service says it goes away, YYYY-MM-DD, or \"\".")]
+    test: Annotated[AiTest | None, Meta(description="The owner's last Test of it.")]
+
+
+class FoundModel(Reply):
+    api_name: ClassVar[str] = "AiFoundModel"
+    id: str
+    label: str
+    description: str
+    retires: str
+
+
+class ServiceModels(Reply):
+    api_name: ClassVar[str] = "AiServiceModels"
+    provider: str
+    label: str
+    can_refresh: Annotated[bool, Meta(description="Whether the service has a list to refresh from (PhotoCraft does not).")]
+    has_key: Annotated[bool, Meta(description="Whether there is a key to ask with: the shared one or the owner's own.")]
+    refreshed_at: DateTime | None
+    refresh_error: Annotated[str, Meta(description="Why the last refresh failed; empty when it worked.")]
+    models: list[OwnedModel]
+    new: Annotated[list[FoundModel], Meta(description="What the last refresh found that is not here yet, best guess first.")]
+
+
+class OwnerModels(Reply):
+    api_name: ClassVar[str] = "AiOwnerModels"
+    services: list[ServiceModels]
+
+
+def _service_models(request: Request, provider) -> ServiceModels:  # noqa: ANN001
+    store = get_store(request)
+    owner_id = actor_from(request).user.id
+    state = ai_models.state_of(store, provider.id)
+    found = {each.id: each for each in state.found}
+    has_key = provider.id in models.server_keys(store) or provider.id in models.own_keys(store, owner_id)
+    rows = []
+    for model, builtin in state.every(provider):
+        test = state.tests.get(model.id)
+        rows.append(OwnedModel(
+            id=model.id, label=model.label, description=model.description, max_images=model.max_images,
+            on=model.id not in state.off, builtin=builtin,
+            listed=None if state.refreshed_at is None else model.id in found,
+            retires=found[model.id].retires if model.id in found else "",
+            test=None if test is None else AiTest(ok=test.ok, note=test.note, at=to_iso(test.at)),
+        ))
+    return ServiceModels(
+        provider=provider.id, label=provider.label, can_refresh=provider.can_discover,
+        has_key=has_key or not provider.needs_key,
+        refreshed_at=to_iso(state.refreshed_at) if state.refreshed_at else None, refresh_error=state.refresh_error,
+        models=rows,
+        new=[FoundModel(id=each.id, label=each.label, description=each.description, retires=each.retires) for each in state.new(provider)],
+    )
+
+
+def models_view(request: Request) -> OwnerModels:
+    return OwnerModels(services=[_service_models(request, provider) for provider in PROVIDERS if offered(provider)])
+
+
+@route(
+    "GET /api/owner/ai/models", summary="Models each AI service offers here",
+    tag="AI services", role=OWNER,
+    description="For each service: the models in everyone's picker (and the ones switched off), and what the "
+    "service's own list had at the last refresh that is not here yet.",
+)
+def get_models(request: Request) -> OwnerModels:
+    return models_view(request)
+
+
+class ModelProvider(RequestType):
+    provider: Annotated[KeyedProvider, PATH, Meta(description="The service: gemini, openai, meta, replicate or fal.")]
+
+
+ModelId = Annotated[str, Meta(min_length=1, max_length=ai_models.ID_MAX, description="The model's id, as the service names it.")]
+
+
+class ModelPick(ModelProvider):
+    model: ModelId
+
+
+class ModelSwitch(ModelPick):
+    on: Annotated[bool, Meta(description="true offers it in everyone's picker; false takes it out.")]
+
+
+async def _refuse_model_errors(call, *args):  # noqa: ANN001, ANN002, ANN202
+    try:
+        return await run(call, *args)
+    except ai_models.ModelError as error:
+        raise Refused(400, str(error)) from None
+    except ProviderError as error:
+        raise Refused(400, str(error)) from None
+
+
+@route(
+    "POST /api/owner/ai/models/{provider}/refresh", summary="Refresh a service's model list",
+    tag="AI services", role=OWNER,
+    description="Asks the service, through the shared key (or the owner's own), which image models it offers "
+    "now. Adds nothing by itself: new ones are listed for the owner to add. A weekly job does the same.",
+)
+async def refresh_models(request: Request, body: ModelProvider) -> OwnerModels:
+    provider = BY_ID[body.provider]
+    await _refuse_model_errors(ai_models.refresh, get_store(request), get_config(request).secret_key, provider, actor_from(request).user.id)
+    return models_view(request)
+
+
+@route(
+    "POST /api/owner/ai/models/{provider}/add", summary="Offer a model",
+    tag="AI services", role=OWNER,
+    description="Adds a model to everyone's picker: one the last refresh found, or any id typed by hand. For "
+    "Replicate and fal this reads the model's inputs from the service first. Test it before relying on it.",
+)
+async def add_model(request: Request, body: ModelPick) -> OwnerModels:
+    store = get_store(request)
+    provider = BY_ID[body.provider]
+    try:
+        found = ai_models.lookup(ai_models.state_of(store, provider.id), provider, body.model)
+    except ai_models.ModelError as error:
+        raise Refused(400, str(error)) from None
+    key = await _refuse_model_errors(ai_models.key_for, store, get_config(request).secret_key, provider, actor_from(request).user.id)
+    model = await _refuse_model_errors(provider.describe, key, found)
+    ai_models.add(store, provider.id, model)
+    audit(request, KIND_ADMIN, "AI model added", {"provider": provider.id, "model": model.id})
+    return models_view(request)
+
+
+@route(
+    "POST /api/owner/ai/models/{provider}/switch", summary="Switch a model on or off",
+    tag="AI services", role=OWNER,
+    description="Off takes it out of everyone's picker (an edit already queued on it fails); on puts it back. "
+    "At least one model stays on.",
+)
+def switch_model(request: Request, body: ModelSwitch) -> OwnerModels:
+    try:
+        ai_models.set_on(get_store(request), body.provider, body.model, body.on)
+    except ai_models.ModelError as error:
+        raise Refused(400, str(error)) from None
+    audit(request, KIND_ADMIN, "AI model switched", {"provider": body.provider, "model": body.model, "on": body.on})
+    return models_view(request)
+
+
+@route(
+    "POST /api/owner/ai/models/{provider}/test", summary="Test a model",
+    tag="AI services", role=OWNER,
+    description="One real edit of a small test picture, on the shared key (or the owner's own), to see whether "
+    "the model sends a picture back. It costs what one edit costs and is not counted against any allowance.",
+)
+async def test_model(request: Request, body: ModelPick) -> OwnerModels:
+    store = get_store(request)
+    provider = BY_ID[body.provider]
+    state = ai_models.state_of(store, provider.id)
+    model = next((each for each, _ in state.every(provider) if each.id == body.model), None)
+    if model is None:
+        raise Refused(404, f"{provider.label} has no model called {body.model} here")
+    key = await _refuse_model_errors(ai_models.key_for, store, get_config(request).secret_key, provider, actor_from(request).user.id)
+    ok, note = await run(ai_models.run_test, provider, model, key)
+    ai_models.save_test(store, provider.id, model.id, ok, note)
+    audit(request, KIND_ADMIN, "AI model tested", {"provider": provider.id, "model": model.id, "ok": ok})
+    return models_view(request)

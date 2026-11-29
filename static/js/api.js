@@ -277,6 +277,12 @@ const Api = {
   deleteSharedAiKey( provider ) { return this.post( this.sharedAiKeyPath( provider ) + "/delete" ); },
   restoreSharedAiKey( provider ) { return this.post( this.sharedAiKeyPath( provider ) + "/restore" ); },
   setAiDefault( monthly )      { return this.post( "/api/owner/ai/default" , { monthly: monthly } ); },
+  aiModels()                   { return this.request( "/api/owner/ai/models" ); },
+  aiModelsPath( provider )     { return "/api/owner/ai/models/" + encodeURIComponent( provider ); },
+  refreshAiModels( provider )  { return this.post( this.aiModelsPath( provider ) + "/refresh" ); },
+  addAiModel( provider , model ) { return this.post( this.aiModelsPath( provider ) + "/add" , { model: model } ); },
+  switchAiModel( provider , model , on ) { return this.post( this.aiModelsPath( provider ) + "/switch" , { model: model , on: on } ); },
+  testAiModel( provider , model ) { return this.post( this.aiModelsPath( provider ) + "/test" , { model: model } ); },
   setAiAllowance( userId , monthly ) { return this.post( "/api/owner/ai/people/" + encodeURIComponent( userId ) , { monthly: monthly } ); },
 
   // Photos (photos.js, photo.js). Their images are files uploaded with

@@ -13,7 +13,7 @@ from app.core.jobs import Registry
 from app.models import credentials, login_tokens, sessions
 from app.models import api_keys
 from app.models import files
-from app.models import ai_keys, edits, photos, presets, users
+from app.models import ai_keys, ai_models, edits, photos, presets, users
 from app.models import invite_links
 from app.models import sign_in
 from app.models import webhooks
@@ -116,3 +116,5 @@ def register(registry: Registry, store: db.Store, settings: config_live.Holder, 
     registry.register("files", HOUR_SECONDS, lambda: sweep_files(store, settings))
     registry.register("photos", HOUR_SECONDS, lambda: sweep_photos(store))
     registry.register("ai", HOUR_SECONDS, lambda: sweep_ai(store))
+    # Looks for new AI models; adds none (the owner does, on /admin/ai).
+    registry.register("ai-models", ai_models.WEEK_SECONDS, lambda: ai_models.refresh_all(store, settings.get().secret_key))

@@ -111,7 +111,7 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
     if photo.version(body.version_id) is None:
         raise Refused(404, str(photo_models.NoSuchVersionError()))
     try:
-        provider, _, prompt = ai_run.check_request(body.provider, body.model, body.prompt, 1, body.count)
+        provider, _, prompt = ai_run.check_request(store, body.provider, body.model, body.prompt, 1, body.count)
         choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     except ai_run.EditError as error:
         raise Refused(400, str(error)) from None

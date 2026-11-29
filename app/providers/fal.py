@@ -5,12 +5,16 @@ https://docs.fal.ai/model-apis/model-endpoints
 from __future__ import annotations
 
 import base64
+from urllib.parse import quote
 
 from app.providers import http
-from app.providers.base import FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, get_json, image_from, image_input, short, status_error
 from app.providers.replicate import fetch_result
 
 BASE = "https://fal.run"
+# The catalog: what models there are, and each one's inputs.
+CATALOG = "https://api.fal.ai/v1/models"
+CATALOG_PAGES = 8
 SERVICE = "fal"
 
 
@@ -25,8 +29,6 @@ def _detail(reply: http.Reply) -> str:
 
 
 class Fal(Provider):
-    inputs: dict[str, tuple[str, bool]] = {}
-
     def check(self, key: str) -> None:
         """fal has no cheap "who am I". A request with no input is refused
         for the input (422) when the key is good, and 401 when it is not."""
@@ -39,10 +41,45 @@ class Fal(Provider):
             # key: status_error tells them apart by the words fal uses.
             raise status_error(reply.status, _detail(reply), SERVICE)
 
+    def discover(self, key: str) -> list[Found]:
+        """fal's image-to-image catalog, most used first. Only endpoints that
+        say they edit are shown as new; upscalers, LoRA trainers and the like
+        are kept hidden, so a model in use is not taken for gone."""
+        found: list[Found] = []
+        cursor = ""
+        for _ in range(CATALOG_PAGES):
+            data = get_json(f"{CATALOG}?category=image-to-image&status=active&limit=100" + (f"&cursor={cursor}" if cursor else ""), {"Authorization": f"Key {key}"}, SERVICE, _detail)
+            for model in data.get("models") or []:
+                endpoint = str(model.get("endpoint_id", ""))
+                if not endpoint:
+                    continue
+                meta = model.get("metadata") or {}
+                hidden = "edit" not in endpoint or "lora" in endpoint
+                found.append(Found(endpoint, str(meta.get("display_name") or endpoint), "" if hidden else short(meta.get("description", "")), date_part(model.get("retires_at")), hidden))
+            cursor = str(data.get("next_cursor") or "")
+            if not data.get("has_more") or not cursor:
+                break
+        return found
+
+    def describe(self, key: str, found: Found) -> Model:
+        """Where this endpoint takes its photo, from its OpenAPI schema."""
+        data = get_json(f"{CATALOG}?endpoint_id={quote(found.id, safe='/')}&expand=openapi-3.0", {"Authorization": f"Key {key}"}, SERVICE, _detail)
+        models = data.get("models") or []
+        if not models:
+            raise ProviderError(f"{SERVICE} has no model called {found.id}")
+        model = models[0]
+        schemas = ((model.get("openapi") or {}).get("components") or {}).get("schemas") or {}
+        schema = next((each for name, each in schemas.items() if name.endswith("Input") and "prompt" in (each.get("properties") or {})), {})
+        field, many, limit = image_input(schema)
+        if not field:
+            raise ProviderError(f"{found.id} takes no photo, so it can't edit one")
+        meta = model.get("metadata") or {}
+        return Model(found.id, str(meta.get("display_name") or found.label or found.id), max_images=limit,
+                     description=short(meta.get("description") or found.description), input=field, many=many)
+
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
-        field, many = self.inputs[model.id]
         uris = [image.data_uri() for image in images]
-        payload = {"prompt": prompt, field: uris if many else uris[0], "num_images": 1, "output_format": "png"}
+        payload = {"prompt": prompt, model.input: uris if model.many else uris[0], "num_images": 1, "output_format": "png"}
         try:
             reply = http.post_json(f"{BASE}/{model.id}", payload, {"Authorization": f"Key {key}"}, timeout=300)
         except http.HttpError as error:
@@ -69,11 +106,7 @@ PROVIDER = Fal(
     sends_to="fal.ai (and the model's maker)",
     key_url="https://fal.ai/dashboard/keys",
     models=[
-        Model("fal-ai/flux-pro/kontext", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo."),
-        Model("fal-ai/nano-banana/edit", "Nano Banana", max_images=3, description="Google's model, billed through fal."),
+        Model("fal-ai/flux-pro/kontext", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo.", input="image_url"),
+        Model("fal-ai/nano-banana/edit", "Nano Banana", max_images=3, description="Google's model, billed through fal.", input="image_urls", many=True),
     ],
 )
-PROVIDER.inputs = {
-    "fal-ai/flux-pro/kontext": ("image_url", False),
-    "fal-ai/nano-banana/edit": ("image_urls", True),
-}

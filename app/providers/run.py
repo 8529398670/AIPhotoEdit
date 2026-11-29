@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from app.core.db import Store
-from app.models import ai_keys
+from app.models import ai_keys, ai_models
 from app.providers import BY_ID, offered
 from app.providers.base import FAIL_BILLING, FAIL_KEY, Image, ProviderError
 
@@ -34,12 +34,12 @@ class Outcome:
     counted: int = 0
 
 
-def check_request(provider_id: str, model_id: str, prompt: str, image_count: int, count: int) -> tuple:
+def check_request(store: Store, provider_id: str, model_id: str, prompt: str, image_count: int, count: int) -> tuple:
     """The provider and model, or EditError for a request that cannot run."""
     provider = BY_ID.get(provider_id)
     if provider is None or not offered(provider):
         raise EditError("no such AI service here")
-    model = provider.model(model_id)
+    model = ai_models.model_of(store, provider, model_id)
     if model is None:
         raise EditError(f"{provider.label} has no model called {model_id}")
     prompt = prompt.strip()
@@ -65,7 +65,7 @@ def edit(
     (month is "" when nothing was), on_result(image) as each result arrives,
     and stop() asked before each result after the first, to end early. An
     exception from on_result ends the edit; that result still counts."""
-    provider, model, prompt = check_request(provider_id, model_id, prompt, len(images), count)
+    provider, model, prompt = check_request(store, provider_id, model_id, prompt, len(images), count)
     choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     month = ai_keys.reserve(store, user_id, count) if choice.source == ai_keys.SOURCE_SERVER else ""
     made: list[Image] = []

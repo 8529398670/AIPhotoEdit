@@ -188,6 +188,29 @@
         ],
         "type": "object"
       },
+      "AiFoundModel": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "retires": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "id",
+          "label",
+          "retires"
+        ],
+        "type": "object"
+      },
       "AiKey": {
         "properties": {
           "checked": {
@@ -244,6 +267,86 @@
         ],
         "type": "object"
       },
+      "AiModelTest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "description": "What happened, in a line: how long it took, or the service's refusal.",
+            "type": "string"
+          },
+          "ok": {
+            "description": "Whether the model sent a picture back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "note",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "AiOwnedModel": {
+        "properties": {
+          "builtin": {
+            "description": "Came with the app, rather than added from a refresh.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "listed": {
+            "description": "Whether the service's list still has it at the last refresh; null before any refresh.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "max_images": {
+            "type": "integer"
+          },
+          "on": {
+            "description": "Offered in everyone's picker.",
+            "type": "boolean"
+          },
+          "retires": {
+            "description": "When the service says it goes away, YYYY-MM-DD, or \"\".",
+            "type": "string"
+          },
+          "test": {
+            "description": "The owner's last Test of it.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiModelTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "builtin",
+          "description",
+          "id",
+          "label",
+          "listed",
+          "max_images",
+          "on",
+          "retires",
+          "test"
+        ],
+        "type": "object"
+      },
       "AiOwner": {
         "properties": {
           "default_monthly": {
@@ -271,6 +374,20 @@
           "keys",
           "month",
           "people"
+        ],
+        "type": "object"
+      },
+      "AiOwnerModels": {
+        "properties": {
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/AiServiceModels"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "services"
         ],
         "type": "object"
       },
@@ -387,6 +504,59 @@
           "sends_to",
           "shared_key",
           "uses"
+        ],
+        "type": "object"
+      },
+      "AiServiceModels": {
+        "properties": {
+          "can_refresh": {
+            "description": "Whether the service has a list to refresh from (PhotoCraft does not).",
+            "type": "boolean"
+          },
+          "has_key": {
+            "description": "Whether there is a key to ask with: the shared one or the owner's own.",
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AiOwnedModel"
+            },
+            "type": "array"
+          },
+          "new": {
+            "description": "What the last refresh found that is not here yet, best guess first.",
+            "items": {
+              "$ref": "#/components/schemas/AiFoundModel"
+            },
+            "type": "array"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "refresh_error": {
+            "description": "Why the last refresh failed; empty when it worked.",
+            "type": "string"
+          },
+          "refreshed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "can_refresh",
+          "has_key",
+          "label",
+          "models",
+          "new",
+          "provider",
+          "refresh_error",
+          "refreshed_at"
         ],
         "type": "object"
       },
@@ -12804,6 +12974,387 @@
           }
         ],
         "summary": "Put back the removed shared key",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/models": {
+      "get": {
+        "description": "For each service: the models in everyone's picker (and the ones switched off), and what the service's own list had at the last refresh that is not here yet.",
+        "operationId": "get_api_owner_ai_models",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwnerModels"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Models each AI service offers here",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/models/{provider}/add": {
+      "post": {
+        "description": "Adds a model to everyone's picker: one the last refresh found, or any id typed by hand. For Replicate and fal this reads the model's inputs from the service first. Test it before relying on it.",
+        "operationId": "post_api_owner_ai_models_provider_add",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, meta, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "meta",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "The model's id, as the service names it.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "model"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwnerModels"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Offer a model",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/models/{provider}/refresh": {
+      "post": {
+        "description": "Asks the service, through the shared key (or the owner's own), which image models it offers now. Adds nothing by itself: new ones are listed for the owner to add. A weekly job does the same.",
+        "operationId": "post_api_owner_ai_models_provider_refresh",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, meta, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "meta",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwnerModels"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Refresh a service's model list",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/models/{provider}/switch": {
+      "post": {
+        "description": "Off takes it out of everyone's picker (an edit already queued on it fails); on puts it back. At least one model stays on.",
+        "operationId": "post_api_owner_ai_models_provider_switch",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, meta, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "meta",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "The model's id, as the service names it.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "true offers it in everyone's picker; false takes it out.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "model",
+                  "on"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwnerModels"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Switch a model on or off",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/models/{provider}/test": {
+      "post": {
+        "description": "One real edit of a small test picture, on the shared key (or the owner's own), to see whether the model sends a picture back. It costs what one edit costs and is not counted against any allowance.",
+        "operationId": "post_api_owner_ai_models_provider_test",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, meta, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "meta",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "The model's id, as the service names it.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "model"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwnerModels"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Test a model",
         "tags": [
           "AI services"
         ],

@@ -227,6 +227,7 @@ const App = {
       loading.push( Jobs.init( me ) );
       loading.push( Webhooks.init( me ) );
       loading.push( AiShared.init( me ) );
+      loading.push( AiModels.init( me ) );
       loading.push( Settings.init( me ) );
       const version = I18n.get( "nav.version" );
       if ( version !== "" ) {

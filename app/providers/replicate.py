@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 
 from app.providers import http
-from app.providers.base import FAIL_FAILED, FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+from app.providers.base import FAIL_FAILED, FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, get_json, image_from, image_input, short, status_error
 
 BASE = "https://api.replicate.com/v1"
 SERVICE = "Replicate"
@@ -37,9 +37,6 @@ def fetch_result(url: str, service: str) -> Image:
 
 
 class Replicate(Provider):
-    # Each model's input names: where the image(s) go, and whether it takes a list.
-    inputs: dict[str, tuple[str, bool]] = {}
-
     def _auth(self, key: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {key}"}
 
@@ -50,6 +47,27 @@ class Replicate(Provider):
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
         if reply.status != 200:
             raise status_error(reply.status, _detail(reply), SERVICE)
+
+    def discover(self, key: str) -> list[Found]:
+        """Replicate's own "image editing" collection, most run first."""
+        data = get_json(f"{BASE}/collections/image-editing", self._auth(key), SERVICE, _detail)
+        models = sorted(data.get("models") or [], key=lambda each: -int(each.get("run_count") or 0))
+        return [
+            Found(f"{model['owner']}/{model['name']}", f"{model['owner']}/{model['name']}", short(model.get("description", "")))
+            for model in models if model.get("owner") and model.get("name")
+        ]
+
+    def describe(self, key: str, found: Found) -> Model:
+        """Where this model takes its photo, from its input schema."""
+        data = get_json(f"{BASE}/models/{found.id}", self._auth(key), SERVICE, _detail)
+        version = data.get("latest_version") or {}
+        schema = ((version.get("openapi_schema") or {}).get("components") or {}).get("schemas", {}).get("Input") or {}
+        field, many, limit = image_input(schema)
+        if not field:
+            raise ProviderError(f"{found.id} takes no photo, so it can't edit one")
+        official = bool(data.get("is_official")) or not version.get("id")
+        return Model(found.id, found.label or found.id, max_images=limit, description=short(data.get("description") or found.description),
+                     input=field, many=many, version="" if official else str(version["id"]))
 
     def _upload(self, key: str, image: Image, index: int) -> str:
         body, kind = http.multipart([], [("content", f"image{index}", image.type, image.data)])
@@ -65,12 +83,15 @@ class Replicate(Provider):
         return url
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
-        field, many = self.inputs[model.id]
         urls = [self._upload(key, image, index) for index, image in enumerate(images)]
-        payload = {"input": {"prompt": prompt, field: urls if many else urls[0], "output_format": "png"}}
+        payload: dict = {"input": {"prompt": prompt, model.input: urls if model.many else urls[0], "output_format": "png"}}
+        target = f"{BASE}/models/{model.id}/predictions"
+        if model.version:
+            payload["version"] = model.version
+            target = f"{BASE}/predictions"
         started = time.monotonic()
         try:
-            reply = http.post_json(f"{BASE}/models/{model.id}/predictions", payload, {**self._auth(key), "Prefer": "wait=60"}, timeout=90)
+            reply = http.post_json(target, payload, {**self._auth(key), "Prefer": "wait=60"}, timeout=90)
         except http.HttpError as error:
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
         if reply.status not in (200, 201):
@@ -107,11 +128,7 @@ PROVIDER = Replicate(
     sends_to="Replicate (and the model's maker)",
     key_url="https://replicate.com/account/api-tokens",
     models=[
-        Model("black-forest-labs/flux-kontext-pro", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo."),
-        Model("google/nano-banana", "Nano Banana", max_images=3, description="Google's model, billed through Replicate."),
+        Model("black-forest-labs/flux-kontext-pro", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo.", input="input_image"),
+        Model("google/nano-banana", "Nano Banana", max_images=3, description="Google's model, billed through Replicate.", input="image_input", many=True),
     ],
 )
-PROVIDER.inputs = {
-    "black-forest-labs/flux-kontext-pro": ("input_image", False),
-    "google/nano-banana": ("image_input", True),
-}

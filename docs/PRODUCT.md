@@ -112,6 +112,17 @@ Decided in the interview on 2026-11-29.
    8 MB are sent shrunk and upright). Code: `app/routes/edits.py`,
    `app/routes/presets.py`, `static/js/photo_edit.js`. First real edits ran
    on Gemini (about 7 s a result).
+   **Model lists stay current** (2026-11-29): services rename and retire
+   models every few months, so the built-in lists are only a starting point.
+   The owner's **Models** card on `/admin/ai` refreshes each service's list
+   from the service (Gemini, OpenAI, Meta and fal by their model APIs,
+   Replicate by its "image editing" collection; a weekly `ai-models` job does
+   it too), shows what is new and what the service says is going away, adds
+   a model (Replicate and fal read its image input from its schema), **Tests**
+   it with one real edit of a small picture, and switches models on or off.
+   Nothing found is offered until the owner adds it, because a name doesn't
+   prove a model makes pictures: Gemini 4 Neon/Argon/Carbon/Hydrogen answer
+   in text only. Code: `app/models/ai_models.py`, `static/js/ai_models.js`.
 4. **Insert a person:** a second-photo input, AI insert, cutout + drag-to-place +
    blend.
 5. **Sharing:** albums, share links.

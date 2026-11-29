@@ -7,7 +7,7 @@ from __future__ import annotations
 import base64
 
 from app.providers import http
-from app.providers.base import FAIL_KEY, FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+from app.providers.base import FAIL_KEY, FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, get_json, image_from, short, status_error
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 SERVICE = "Google Gemini"
@@ -36,6 +36,32 @@ class Gemini(Provider):
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
         if reply.status != 200:
             raise _failure(reply)
+
+    new_max_images = 6
+
+    def discover(self, key: str) -> list[Found]:
+        """Gemini's list says nothing about what a model outputs, so the
+        image ones are told by name: "image" or "banana", and only those are
+        shown as new. Gemini 4 Neon and its siblings answer in text only
+        (tried 2026-11-29)."""
+        found: list[Found] = []
+        page = ""
+        for _ in range(10):
+            data = get_json(f"{BASE}/models?pageSize=1000" + (f"&pageToken={page}" if page else ""), {"x-goog-api-key": key}, SERVICE)
+            for model in data.get("models") or []:
+                name = str(model.get("name", "")).removeprefix("models/")
+                label = str(model.get("displayName") or name)
+                if "generateContent" not in (model.get("supportedGenerationMethods") or []):
+                    continue
+                # The rest are kept hidden: a model typed in by hand still gets
+                # its name, and is not taken for gone.
+                hidden = "image" not in name.lower() and "banana" not in (name + label).lower()
+                found.append(Found(name, label, short(model.get("description", "")), "", hidden))
+            page = str(data.get("nextPageToken") or "")
+            if not page:
+                break
+        # Previews after the model they preview.
+        return sorted(found, key=lambda each: ("preview" in each.id, each.id))
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         parts: list[dict] = [{"text": prompt}]

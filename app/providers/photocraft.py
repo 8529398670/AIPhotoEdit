@@ -36,6 +36,9 @@ def cli_path() -> str | None:
 
 
 class PhotoCraft(Provider):
+    # Its recipes come from the installed program, not a list online.
+    can_discover = False
+
     def available(self) -> bool:
         return cli_path() is not None
 
