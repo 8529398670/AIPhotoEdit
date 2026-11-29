@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from app.core.db import Store
 from app.models import ai_keys
 from app.providers import BY_ID, offered
-from app.providers.base import FAIL_KEY, Image, ProviderError
+from app.providers.base import FAIL_BILLING, FAIL_KEY, Image, ProviderError
 
 PROMPT_MAX = 2000
 RESULTS_MAX = 4
@@ -66,7 +66,7 @@ def edit(store: Store, secret_key: str, user_id: int, provider_id: str, model_id
                 made.append(provider.edit(key, model, prompt, images))
             except ProviderError as error:
                 failures.append(error)
-                if error.kind == FAIL_KEY:
+                if error.kind in (FAIL_KEY, FAIL_BILLING):
                     break  # the rest would fail the same way
     finally:
         if month:

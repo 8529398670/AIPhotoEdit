@@ -7,7 +7,7 @@ from __future__ import annotations
 import base64
 
 from app.providers import http
-from app.providers.base import FAIL_KEY, FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
+from app.providers.base import FAIL_REFUSED, Image, Model, Provider, ProviderError, image_from, status_error
 from app.providers.replicate import fetch_result
 
 BASE = "https://fal.run"
@@ -34,8 +34,10 @@ class Fal(Provider):
             reply = http.post_json(f"{BASE}/{self.models[0].id}", {}, {"Authorization": f"Key {key}"}, timeout=30)
         except http.HttpError as error:
             raise ProviderError(f"could not reach {SERVICE}: {error}") from error
-        if reply.status in (401, 403):
-            raise ProviderError(f"{SERVICE} refused the key: {_detail(reply)}", FAIL_KEY)
+        if reply.status in (401, 402, 403):
+            # A locked account (no balance) is a billing problem, not a bad
+            # key: status_error tells them apart by the words fal uses.
+            raise status_error(reply.status, _detail(reply), SERVICE)
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         field, many = self.inputs[model.id]

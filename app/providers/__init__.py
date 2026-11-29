@@ -7,10 +7,10 @@ app/models/ai_keys.py.
 """
 from __future__ import annotations
 
-from app.providers import fal, gemini, openai, photocraft, replicate
+from app.providers import fal, gemini, meta, openai, photocraft, replicate
 from app.providers.base import Provider
 
-PROVIDERS: list[Provider] = [gemini.PROVIDER, openai.PROVIDER, replicate.PROVIDER, fal.PROVIDER, photocraft.PROVIDER]
+PROVIDERS: list[Provider] = [gemini.PROVIDER, openai.PROVIDER, meta.PROVIDER, replicate.PROVIDER, fal.PROVIDER, photocraft.PROVIDER]
 BY_ID: dict[str, Provider] = {provider.id: provider for provider in PROVIDERS}
 # The ones that take a key, for validating a key's provider.
 KEYED: tuple[str, ...] = tuple(provider.id for provider in PROVIDERS if provider.needs_key)

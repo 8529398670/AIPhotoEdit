@@ -14,7 +14,10 @@ from app.models.photos import sniff
 
 # Why a call failed, which decides what the person is told and whether the
 # edit counts against their allowance (it never does when it failed).
-FAIL_KEY = "key"  # the key was refused: wrong, revoked, or out of credit
+FAIL_KEY = "key"  # the key was refused: wrong or revoked
+# The key is real but the account cannot pay right now (no balance, locked
+# for billing). Such a key is still saved, so topping up later just works.
+FAIL_BILLING = "billing"
 FAIL_REFUSED = "refused"  # the provider would not make this picture (its rules)
 FAIL_BUSY = "busy"  # rate limited or overloaded: try again later
 FAIL_FAILED = "failed"  # anything else
@@ -80,13 +83,22 @@ def image_from(data: bytes, said: str = "") -> Image:
     return Image(data, kind)
 
 
+# Words a refusal uses when the key is fine and the account is what is stuck.
+BILLING_WORDS = ("locked", "balance", "billing", "credit", "quota", "payment", "insufficient", "top up", "exhausted")
+
+
+def billing_problem(detail: str) -> bool:
+    lowered = (detail or "").lower()
+    return any(word in lowered for word in BILLING_WORDS)
+
+
 def status_error(status: int, detail: str, service: str) -> ProviderError:
     """The usual reading of an HTTP status from a provider."""
     detail = (detail or "").strip()[:300]
+    if status == 402 or (status in (401, 403, 429) and billing_problem(detail)):
+        return ProviderError(f"{service} says the account can't pay right now" + (f": {detail}" if detail else ""), FAIL_BILLING)
     if status in (401, 403):
         return ProviderError(f"{service} refused the key" + (f": {detail}" if detail else ""), FAIL_KEY)
-    if status == 402:
-        return ProviderError(f"{service} says the account is out of credit" + (f": {detail}" if detail else ""), FAIL_KEY)
     if status == 429 or status in (502, 503, 504):
         return ProviderError(f"{service} is busy right now; try again in a minute" + (f" ({detail})" if detail else ""), FAIL_BUSY)
     return ProviderError(f"{service} answered {status}" + (f": {detail}" if detail else ""))

@@ -3890,7 +3890,7 @@ Checks the key with the service, then keeps it (encrypted). Your edits on that s
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -3918,7 +3918,7 @@ Your edits on that service go back to the shared key, if there is one. Can be un
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -3945,7 +3945,7 @@ Undo for removing your key, within a few minutes of it.
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -4009,7 +4009,7 @@ Checks the key with the service, then keeps it (encrypted) for everyone with an 
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -4037,7 +4037,7 @@ Nobody's edits use it from then on; their own keys still work. Can be undone for
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -4064,7 +4064,7 @@ Undo for removing the shared key, within a few minutes of it.
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+| `provider` | path | string | yes | one of `gemini`, `openai`, `meta`, `replicate`, `fal` | The service: gemini, openai, meta, replicate or fal. |
 
 **Request body**
 
@@ -4534,6 +4534,7 @@ The shapes the routes above refer to by name.
 | `checked` | boolean | yes |  | Whether the service has accepted it yet. |
 | `created_at` | string (date-time) | yes |  |  |
 | `hint` | string | yes |  | The key's last four characters. |
+| `note` | string | yes |  | Why it is not checked yet, in the service's words; empty when there is nothing to say. |
 
 ### AiModel
 

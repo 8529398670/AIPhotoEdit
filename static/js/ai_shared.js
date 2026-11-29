@@ -47,7 +47,7 @@ const AiShared = {
       const state = row.key
         ? Dom.el( "span" , { children: [
           Dom.badge( I18n.get( "ai_shared.key_set" ).replace( "{hint}" , row.key.hint ) , "success" ),
-          row.key.checked ? null : Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "ai.unchecked" ) } ),
+          row.key.checked ? null : Dom.el( "div" , { class: "small text-body-secondary" , text: AiServices.noteOf( row.key ) } ),
         ].filter( Boolean ) } )
         : Dom.badge( I18n.get( "ai_shared.key_missing" ) , "secondary" );
       return Dom.el( "tr" , { children: [
@@ -171,7 +171,7 @@ const AiShared = {
     input.value = "";
     Dom.clearFieldError( input );
     const row = this.view.keys.find( ( each ) => each.provider === provider );
-    Dom.toast( I18n.get( row && row.key && row.key.checked ? "ai.key_saved" : "ai.key_saved_unchecked" ).replace( "{service}" , this.label( provider ) ) , "ok" );
+    AiServices.savedToast( row ? row.key : null , this.label( provider ) );
   },
 
   async removeKey( row ) {

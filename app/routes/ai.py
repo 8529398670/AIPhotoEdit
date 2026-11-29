@@ -28,7 +28,7 @@ from app.providers.base import FAIL_KEY, ProviderError
 from app.routes.helpers import DateTime, Refused, get_config, get_store, restore_refusal, run
 from app.routes.logs import audit
 
-KeyedProvider = Literal["gemini", "openai", "replicate", "fal"]
+KeyedProvider = Literal["gemini", "openai", "meta", "replicate", "fal"]
 assert set(KeyedProvider.__args__) == set(KEYED), "KeyedProvider must list app.providers.KEYED"  # type: ignore[attr-defined]
 
 
@@ -45,6 +45,7 @@ class AiKey(Reply):
     api_name: ClassVar[str] = "AiKey"
     hint: Annotated[str, Meta(description="The key's last four characters.")]
     checked: Annotated[bool, Meta(description="Whether the service has accepted it yet.")]
+    note: Annotated[str, Meta(description="Why it is not checked yet, in the service's words; empty when there is nothing to say.")]
     created_at: DateTime
 
 
@@ -79,7 +80,7 @@ class AiStatus(Reply):
 
 
 def _key_row(key: models.Key) -> AiKey:
-    return AiKey(hint=key.hint, checked=key.checked, created_at=to_iso(key.created_at))
+    return AiKey(hint=key.hint, checked=key.checked, note=key.note, created_at=to_iso(key.created_at))
 
 
 def allowance_of(store, user_id: int) -> Allowance:  # noqa: ANN001
@@ -132,16 +133,19 @@ def get_status(request: Request) -> AiStatus:
 
 
 class ProviderPath(RequestType):
-    provider: Annotated[KeyedProvider, PATH, Meta(description="The service: gemini, openai, replicate or fal.")]
+    provider: Annotated[KeyedProvider, PATH, Meta(description="The service: gemini, openai, meta, replicate or fal.")]
 
 
 class SetKey(ProviderPath):
     key: Annotated[str, Meta(min_length=8, max_length=models.KEY_MAX, description="The key, as the service gave it.", extra={"error": str(models.BadKeyError())})]
 
 
-async def _checked(provider_id: str, key: str) -> bool:
-    """Asks the service whether it takes the key. A key it refuses is a 400
-    with its words; one it cannot be asked about yet is saved unchecked."""
+async def _checked(provider_id: str, key: str) -> tuple[bool, str]:
+    """Asks the service whether it takes the key: (checked, note). Only a key
+    it says is wrong is refused, a 400 with its words. A real key on an
+    account that can't pay yet (fal locks one with no balance), or a service
+    that could not be reached, is saved unchecked with the reason as its note,
+    so topping up later is all it takes."""
     if not models.valid_key(key):
         raise Refused(400, str(models.BadKeyError()))
     provider = BY_ID[provider_id]
@@ -150,9 +154,8 @@ async def _checked(provider_id: str, key: str) -> bool:
     except ProviderError as error:
         if error.kind == FAIL_KEY:
             raise Refused(400, str(error)) from None
-        # Could not reach it, or it is busy: keep the key, prove it later.
-        return False
-    return True
+        return False, str(error)
+    return True, ""
 
 
 @route(
@@ -163,9 +166,9 @@ async def _checked(provider_id: str, key: str) -> bool:
     "you had for it.",
 )
 async def set_own_key(request: Request, body: SetKey) -> AiStatus:
-    checked = await _checked(body.provider, body.key)
+    checked, note = await _checked(body.provider, body.key)
     user_id = actor_from(request).user.id
-    models.put_key(get_store(request), get_config(request).secret_key, models.user_slot(user_id, body.provider), body.provider, user_id, body.key, user_id, checked)
+    models.put_key(get_store(request), get_config(request).secret_key, models.user_slot(user_id, body.provider), body.provider, user_id, body.key, user_id, checked, note)
     audit(request, KIND_ADMIN, "own AI key added", {"provider": body.provider})
     return status_of(request)
 
@@ -273,9 +276,9 @@ def get_owner_view(request: Request) -> OwnerAi:
     "Replaces the one there was.",
 )
 async def set_shared_key(request: Request, body: SetKey) -> OwnerAi:
-    checked = await _checked(body.provider, body.key)
+    checked, note = await _checked(body.provider, body.key)
     owner_id = actor_from(request).user.id
-    models.put_key(get_store(request), get_config(request).secret_key, models.server_slot(body.provider), body.provider, None, body.key, owner_id, checked)
+    models.put_key(get_store(request), get_config(request).secret_key, models.server_slot(body.provider), body.provider, None, body.key, owner_id, checked, note)
     audit(request, KIND_ADMIN, "shared AI key added", {"provider": body.provider})
     return owner_view(request)
 

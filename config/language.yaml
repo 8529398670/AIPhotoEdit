@@ -1092,6 +1092,7 @@ ai:
   uses_none: "Free, nothing to set up"
   uses_missing: "Not set up"
   unchecked: "Not checked yet; the first edit will tell."
+  unchecked_because: "Saved, not usable yet: {reason}"
   remove_key: "Remove my key"
   own_key_heading: "Add your own key"
   own_key_help: "Your own key is used in place of the shared one and doesn't count against your allowance; the service bills you. It is checked with the service, kept encrypted, and never shown again, only its last four characters."
@@ -1102,6 +1103,7 @@ ai:
   get_key: "Get a key from {service}"
   key_saved: "{service} key checked and saved."
   key_saved_unchecked: "{service} key saved. It couldn't be checked just now; the first edit will tell."
+  key_saved_note: "{service} key saved. It will work once this is sorted: {reason}"
 
 # The Shared AI keys screen (static/js/ai_shared.js), owner only.
 ai_shared:

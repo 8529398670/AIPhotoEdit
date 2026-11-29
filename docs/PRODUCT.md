@@ -19,7 +19,8 @@ Decided in the interview on 2026-11-29.
 
 ## Providers and keys
 
-- **Providers:** Google Gemini, OpenAI (gpt-image), Replicate / fal (Flux, SDXL
+- **Providers:** Google Gemini, OpenAI (gpt-image), Meta Muse Image (Meta Model
+  API, up to 10 photos per edit), Replicate / fal (Flux, SDXL
   inpainting, background removal), and local **PhotoCraft**
   (`/usr/local/bin/photocraft-cli`: `run`, `batch`, `serve`, `mcp`) for exact,
   non-AI steps.
@@ -76,10 +77,12 @@ Decided in the interview on 2026-11-29.
    `app/routes/photos.py`, `static/js/photo*.js`. Known gap: HEIC photos only
    open in Safari; other browsers ask for a JPEG.
 2. **Providers and keys** (done 2026-11-29): adapters for Gemini, OpenAI,
-   Replicate, fal and PhotoCraft (`app/providers/`, one module each, a model
+   Meta Muse, Replicate, fal and PhotoCraft (`app/providers/`, one module each, a model
    is one line); shared keys (owner) and personal keys, checked with the
    service when added, sealed with their own subkey, never shown back (last
-   four only); a monthly allowance per person on the shared keys (default 20,
+   four only; a real key on an account that can't pay yet, such as fal's
+   "user is locked", is saved anyway with the service's reason as a note);
+   a monthly allowance per person on the shared keys (default 20,
    0 = none, owner unlimited, one result = one edit, failed results handed
    back); the **AI services** screen (`/ai`) and the owner's **Shared AI keys**
    screen (`/admin/ai`). `app/providers/run.py` is the one call step 3's

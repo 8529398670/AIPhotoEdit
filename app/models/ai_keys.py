@@ -82,6 +82,9 @@ class Key:
     # Whether the provider accepted it when it was added. fal and the like
     # have no way to ask, so their keys are first proven by an edit.
     checked: bool = True
+    # Why it is not checked yet, in the service's words ("the account is
+    # locked: no balance"), or "" when there is nothing to say.
+    note: str = ""
     deleted_at: datetime | None = None
     deleted_by: int | None = None
 
@@ -95,6 +98,7 @@ class Key:
             created_at=from_iso(record["created_at"]),  # type: ignore[arg-type]
             created_by=record.get("created_by", 0),
             checked=record.get("checked", True),
+            note=record.get("note", ""),
             deleted_at=from_iso(record.get("deleted_at")),
             deleted_by=record.get("deleted_by"),
         )
@@ -108,6 +112,7 @@ class Key:
             "created_at": to_iso(self.created_at),
             "created_by": self.created_by,
             "checked": self.checked,
+            "note": self.note,
             "deleted_at": to_iso(self.deleted_at) if self.deleted_at else None,
             "deleted_by": self.deleted_by,
         }
@@ -129,7 +134,7 @@ def hint_of(value: str) -> str:
     return value[-4:]
 
 
-def put_key(store: Store, secret_key: str, slot: str, provider: str, user_id: int | None, value: str, actor_id: int, checked: bool) -> Key:
+def put_key(store: Store, secret_key: str, slot: str, provider: str, user_id: int | None, value: str, actor_id: int, checked: bool, note: str = "") -> Key:
     """Adds or replaces the key in a slot. Replacing is final, like rotating
     a password: the old one is not kept."""
     if not valid_key(value):
@@ -142,6 +147,7 @@ def put_key(store: Store, secret_key: str, slot: str, provider: str, user_id: in
         created_at=utc_now(),
         created_by=actor_id,
         checked=checked,
+        note="" if checked else note[:300],
     )
     store.put(BUCKET_AI_KEYS, slot, key.to_record())
     return key
@@ -162,6 +168,7 @@ def open_key(key: Key, secret_key: str) -> str:
 def mark_checked(store: Store, slot: str) -> None:
     def mark(record: Record) -> None:
         record["checked"] = True
+        record["note"] = ""
 
     store.update_value(BUCKET_AI_KEYS, slot, mark)
 

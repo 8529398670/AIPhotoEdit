@@ -201,12 +201,17 @@
           "hint": {
             "description": "The key's last four characters.",
             "type": "string"
+          },
+          "note": {
+            "description": "Why it is not checked yet, in the service's words; empty when there is nothing to say.",
+            "type": "string"
           }
         },
         "required": [
           "checked",
           "created_at",
-          "hint"
+          "hint",
+          "note"
         ],
         "type": "object"
       },
@@ -7538,7 +7543,7 @@
         "operationId": "post_api_ai_keys_provider",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -7546,6 +7551,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],
@@ -7623,7 +7629,7 @@
         "operationId": "post_api_ai_keys_provider_delete",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -7631,6 +7637,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],
@@ -7699,7 +7706,7 @@
         "operationId": "post_api_ai_keys_provider_restore",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -7707,6 +7714,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],
@@ -12208,7 +12216,7 @@
         "operationId": "post_api_owner_ai_keys_provider",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -12216,6 +12224,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],
@@ -12294,7 +12303,7 @@
         "operationId": "post_api_owner_ai_keys_provider_delete",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -12302,6 +12311,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],
@@ -12371,7 +12381,7 @@
         "operationId": "post_api_owner_ai_keys_provider_restore",
         "parameters": [
           {
-            "description": "The service: gemini, openai, replicate or fal.",
+            "description": "The service: gemini, openai, meta, replicate or fal.",
             "in": "path",
             "name": "provider",
             "required": true,
@@ -12379,6 +12389,7 @@
               "enum": [
                 "gemini",
                 "openai",
+                "meta",
                 "replicate",
                 "fal"
               ],

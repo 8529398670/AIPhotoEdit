@@ -71,7 +71,7 @@ const AiServices = {
         on: { click: () => this.remove( service ) },
       } ) : null;
       const unchecked = service.own_key && !service.own_key.checked
-        ? Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "ai.unchecked" ) } )
+        ? Dom.el( "div" , { class: "small text-body-secondary" , text: AiServices.noteOf( service.own_key ) } )
         : null;
       return Dom.el( "tr" , { children: [
         Dom.el( "td" , { children: [
@@ -94,6 +94,11 @@ const AiServices = {
     Dom.swap( select , ...options );
     if ( options.some( ( option ) => option.value === chosen ) ) select.value = chosen;
     this.paintKeyLink();
+  },
+
+  // Why a saved key isn't proven yet: the service's words, or the general line.
+  noteOf( key ) {
+    return key.note ? I18n.get( "ai.unchecked_because" ).replace( "{reason}" , key.note ) : I18n.get( "ai.unchecked" );
   },
 
   service( id ) {
@@ -126,7 +131,16 @@ const AiServices = {
     input.value = "";
     Dom.clearFieldError( input );
     const saved = this.service( provider );
-    Dom.toast( I18n.get( saved && saved.own_key && saved.own_key.checked ? "ai.key_saved" : "ai.key_saved_unchecked" ).replace( "{service}" , service ? service.label : provider ) , "ok" );
+    AiServices.savedToast( saved ? saved.own_key : null , service ? service.label : provider );
+  },
+
+  // Saved and proven, or saved with what stands in the way (a locked account).
+  savedToast( key , label ) {
+    if ( key && !key.checked && key.note ) {
+      Dom.toast( I18n.get( "ai.key_saved_note" ).replace( "{service}" , label ).replace( "{reason}" , key.note ) , "ok" );
+      return;
+    }
+    Dom.toast( I18n.get( key && key.checked ? "ai.key_saved" : "ai.key_saved_unchecked" ).replace( "{service}" , label ) , "ok" );
   },
 
   // Removing can be undone for a few minutes; the key itself never leaves the
