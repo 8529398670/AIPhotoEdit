@@ -289,12 +289,30 @@
               <section id="photo-view" class="card">
                 <div class="card-body">
                   <div class="photo-stage">
-                    <img id="photo-image" class="photo-view-img" alt="" />
+                    <!-- The frame is exactly the image's size, so a box drawn on it (photo_insert.js) is in the image's own fractions. -->
+                    <div id="photo-frame" class="photo-frame">
+                      <img id="photo-image" class="photo-view-img" alt="" />
+                      <div id="photo-mark" class="photo-mark" hidden>
+                        <div id="photo-mark-box" class="photo-mark-box" hidden></div>
+                        <img id="photo-place-img" class="photo-place-img" alt="" draggable="false" hidden />
+                        <span id="photo-place-handle" class="photo-place-handle" hidden></span>
+                      </div>
+                    </div>
                     <!-- Over the photo while an AI edit runs. See PhotoEdit.paintBusy. -->
                     <div id="photo-busy" class="photo-busy" role="status" hidden>
                       <span class="spinner-border" aria-hidden="true"></span>
                       <span data-i18n="edit.busy_overlay"></span>
                     </div>
+                  </div>
+                  <!-- While a cutout is being placed by hand (photo_insert.js). -->
+                  <div id="photo-place-tools" class="d-flex flex-wrap align-items-center gap-2 mt-2" hidden>
+                    <span class="small text-body-secondary" data-i18n="insert.place_hint"></span>
+                    <button id="photo-place-flip" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i> <span data-i18n="photo.flip_h"></span></button>
+                    <label for="photo-place-soft" class="small text-body-secondary mb-0" data-i18n="insert.soft_edges"></label>
+                    <input id="photo-place-soft" type="range" class="form-range w-auto" min="0" max="8" step="1" value="2" />
+                    <button id="photo-place-save" type="button" class="btn btn-sm btn-primary" data-i18n="photo.save_version"></button>
+                    <button id="photo-place-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
+                    <span id="photo-place-progress" class="small text-body-secondary" hidden></span>
                   </div>
                   <p id="photo-caption" class="small text-body-secondary mt-2 mb-1"></p>
                   <p id="photo-prompt" class="small fst-italic text-break mb-1" hidden></p>
@@ -361,6 +379,7 @@
                   </div>
                 </div>
                 <button id="photo-adjust-button" type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.adjust_button"><i class="bi bi-crop" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.adjust_button"></span></button>
+                <button id="photo-blend" type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" data-write hidden data-i18n-attr="title:insert.blend"><i class="bi bi-brilliance" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="insert.blend"></span></button>
                 <button id="photo-more" type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" data-write hidden data-i18n-attr="title:edit.more_like_this"><i class="bi bi-images" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="edit.more_like_this"></span></button>
                 <a id="photo-download" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" download data-i18n-attr="title:photo.download_button"><i class="bi bi-download" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.download_button"></span></a>
                 <button id="photo-delete-version" type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.delete_version_button"><i class="bi bi-trash" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.delete_version_button"></span></button>
@@ -371,9 +390,27 @@
             <div id="photo-side" class="col-lg-6">
               <section id="photo-ai" class="card" data-write>
                 <div class="card-body">
-                  <h3 class="card-title"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="edit.heading"></span></h3>
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <h3 class="card-title mb-0"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="edit.heading"></span></h3>
+                    <div class="btn-group btn-group-sm" role="group" data-i18n-attr="aria-label:insert.mode_label">
+                      <button id="photo-mode-edit" type="button" class="btn btn-outline-primary active" aria-pressed="true"><i class="bi bi-magic" aria-hidden="true"></i> <span data-i18n="insert.mode_edit"></span></button>
+                      <button id="photo-mode-insert" type="button" class="btn btn-outline-primary" aria-pressed="false"><i class="bi bi-person-plus" aria-hidden="true"></i> <span data-i18n="insert.mode_insert"></span></button>
+                    </div>
+                  </div>
                   <form id="photo-ai-form" novalidate>
                     <div class="row g-2">
+                      <!-- Add a person: who (any version of any of your photos) and where (a box drawn on the photo). See photo_insert.js. -->
+                      <div id="photo-insert" class="col-12 vstack gap-2" hidden>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                          <img id="photo-insert-thumb" class="version-thumb" alt="" hidden />
+                          <span id="photo-insert-who" class="small flex-grow-1 min-w-0 text-truncate" data-i18n="insert.nobody"></span>
+                          <button id="photo-insert-choose" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-person-bounding-box" aria-hidden="true"></i> <span data-i18n="insert.choose"></span></button>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                          <span id="photo-insert-where" class="small text-body-secondary flex-grow-1" data-i18n="insert.where_hint"></span>
+                          <button id="photo-insert-clear" type="button" class="btn btn-sm btn-outline-secondary" hidden><i class="bi bi-x-lg" aria-hidden="true"></i> <span data-i18n="insert.clear_box"></span></button>
+                        </div>
+                      </div>
                       <div class="col-sm-6">
                         <label for="photo-ai-provider" class="form-label small text-body-secondary mb-1" data-i18n="edit.provider_label"></label>
                         <select id="photo-ai-provider" class="form-select"></select>
@@ -417,6 +454,8 @@
                       </div>
                       <div class="col-12 d-flex flex-wrap align-items-center gap-2 mt-3">
                         <button id="photo-ai-run" type="submit" class="btn btn-primary"><i class="bi bi-magic" aria-hidden="true"></i> <span data-i18n="edit.run"></span></button>
+                        <button id="photo-insert-ai" type="button" class="btn btn-primary" hidden><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="insert.run_ai"></span></button>
+                        <button id="photo-insert-place" type="button" class="btn btn-outline-primary" hidden><i class="bi bi-arrows-move" aria-hidden="true"></i> <span data-i18n="insert.run_place"></span></button>
                         <span id="photo-ai-from" class="small text-body-secondary"></span>
                       </div>
                     </div>
@@ -1600,6 +1639,26 @@
   </div>
 
   <!-- Asks before anything that cannot be taken back: see Dom.confirm. -->
+  <!-- Choosing the person to add: one of your photos, then one of its versions. See photo_insert.js. -->
+  <div id="insert-modal" class="modal fade" tabindex="-1" aria-labelledby="insert-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="insert-modal-title" class="modal-title fs-5" data-i18n="insert.pick_photo"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button id="insert-back" type="button" class="btn btn-sm btn-outline-secondary" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i> <span data-i18n="insert.back"></span></button>
+            <label class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-upload" aria-hidden="true"></i> <span data-i18n="insert.upload"></span><input id="insert-upload" type="file" accept="image/*" class="d-none" /></label>
+            <span id="insert-status" class="small text-body-secondary"></span>
+          </div>
+          <div id="insert-grid" class="row row-cols-3 row-cols-md-4 g-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="confirm-modal" class="modal fade" tabindex="-1" aria-labelledby="confirm-text" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -1680,6 +1739,7 @@
   <script src="/js/photos.js"></script>
   <script src="/js/photo_adjust.js"></script>
   <script src="/js/photo_edit.js"></script>
+  <script src="/js/photo_insert.js"></script>
   <script src="/js/photo.js"></script>
   <script src="/js/ai_services.js"></script>
   <script src="/js/ai_shared.js"></script>

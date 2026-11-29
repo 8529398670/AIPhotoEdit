@@ -1142,9 +1142,18 @@ A new version made from parent_id, which becomes the current one. The other vers
 | `adjust.rotate` | integer | no | -360 to 360 | Degrees clockwise. |
 | `file_id` | string | yes | 1 to 64 characters | The new image, uploaded with purpose "photo". |
 | `height` | integer | yes | 1 to 50000 |  |
-| `op` | string | yes | one of `adjust` |  |
+| `op` | string | yes | one of `adjust`, `place` | adjust: crop/rotate/resize; place: a cutout put in by hand (give place). |
 | `parent_id` | string | yes |  | The version this one was made from. |
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+| `place` | object or null | no |  |  |
+| `place.box` | object | yes |  | Where it went. |
+| `place.box.h` | number | yes | at most 1 |  |
+| `place.box.w` | number | yes | at most 1 |  |
+| `place.box.x` | number | yes | 0 to 1 |  |
+| `place.box.y` | number | yes | 0 to 1 |  |
+| `place.inputs` | array of object | yes |  | The cutout(s) placed. |
+| `place.inputs[].photo_id` | string | yes | 1 to 64 characters |  |
+| `place.inputs[].version_id` | string | yes | 1 to 64 characters |  |
 | `thumb_id` | string | yes | 1 to 64 characters | A small copy of it, uploaded the same way. |
 | `width` | integer | yes | 1 to 50000 |  |
 
@@ -1233,7 +1242,16 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `box` | object or null | no |  | For insert and blend: where the person goes or is. |
+| `box.h` | number | yes | at most 1 |  |
+| `box.w` | number | yes | at most 1 |  |
+| `box.x` | number | yes | 0 to 1 |  |
+| `box.y` | number | yes | 0 to 1 |  |
 | `count` | integer | no | 1 to 4; default `1` | How many results to make side by side, each its own version. |
+| `inputs` | array of object | no |  | Other versions of your photos to use: for insert, the person. |
+| `inputs[].photo_id` | string | yes | 1 to 64 characters |  |
+| `inputs[].version_id` | string | yes | 1 to 64 characters |  |
+| `mode` | string | no | one of ``, `insert`, `blend`, `cutout` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit. |
 | `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
 | `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |

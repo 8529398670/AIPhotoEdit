@@ -4341,8 +4341,11 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `box` | [`PhotoBox`](#photobox) or null | no |  | For insert and blend: where the person goes or is. |
 | `count` | integer | no | 1 to 4; default `1` | How many results to make side by side, each its own version. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `inputs` | array of [`PhotoInput`](#photoinput) | no |  | Other versions of your photos to use: for insert, the person. |
+| `mode` | string | no | one of ``, `insert`, `blend`, `cutout` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit. |
 | `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
 | `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |
 | `prompt` | string | no | at most 2000 characters | What to change, in plain words. PhotoCraft's fixes take none. |
@@ -4642,8 +4645,9 @@ A new version made from parent_id, which becomes the current one. The other vers
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `file_id` | string | yes | 1 to 64 characters | The new image, uploaded with purpose "photo". |
 | `height` | integer | yes | 1 to 50000 |  |
-| `op` | string | yes | one of `adjust` |  |
+| `op` | string | yes | one of `adjust`, `place` | adjust: crop/rotate/resize; place: a cutout put in by hand (give place). |
 | `parent_id` | string | yes |  | The version this one was made from. |
+| `place` | [`PhotoPlace`](#photoplace) or null | no |  |  |
 | `thumb_id` | string | yes | 1 to 64 characters | A small copy of it, uploaded the same way. |
 | `width` | integer | yes | 1 to 50000 |  |
 
@@ -4961,6 +4965,15 @@ The shapes the routes above refer to by name.
 | `month` | string | yes |  | The calendar month counted, YYYY-MM (UTC). |
 | `used` | integer | yes |  |  |
 
+### AiCutout
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `label` | string | yes |  |  |
+| `model` | string | yes |  |  |
+| `provider` | string | yes |  |  |
+| `service_label` | string | yes |  |  |
+
 ### AiFoundModel
 
 | Field | Type | Required | Limits | Description |
@@ -5081,6 +5094,7 @@ The shapes the routes above refer to by name.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `allowance` | [`AiAllowance`](#aiallowance) | yes |  |  |
+| `cutouts` | array of [`AiCutout`](#aicutout) | no |  | Background removal you can run now, best first: photos_edit with mode cutout. |
 | `services` | array of [`AiService`](#aiservice) | yes |  |  |
 
 ### BulkReply
@@ -5106,6 +5120,7 @@ The shapes the routes above refer to by name.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `box` | [`PhotoBox`](#photobox) or null | yes |  |  |
 | `count` | integer | yes |  | Results asked for. |
 | `created_at` | string (date-time) | yes |  |  |
 | `error` | string | yes |  | Why it failed; empty unless state is failed. |
@@ -5113,7 +5128,9 @@ The shapes the routes above refer to by name.
 | `failures` | array of string | yes |  | What went wrong with results that did not come, one line each. |
 | `finished_at` | string (date-time) or null | yes |  |  |
 | `id` | string | yes |  |  |
+| `inputs` | array of [`PhotoInput`](#photoinput) | yes |  |  |
 | `made` | array of string | yes |  | The versions made so far, in order. |
+| `mode` | string | yes |  | Empty for a plain edit; insert, blend or cutout (see photos_edit). |
 | `model` | string | yes |  |  |
 | `parent_id` | string | yes |  | The version the edit starts from; every result is a child of it. |
 | `photo_id` | string | yes |  |  |
@@ -5369,11 +5386,37 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `box` | [`PhotoBox`](#photobox) or null | no |  | Where the person was to go. |
+| `inputs` | array of [`PhotoInput`](#photoinput) | no |  | Other photos it used, such as the person added. |
 | `job` | string | yes |  | The edit that made it (edits_get); results of one request share it. |
+| `mode` | string | no |  | Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed. |
 | `model` | string | yes |  |  |
 | `preset_id` | string | no |  |  |
 | `prompt` | string | yes |  |  |
 | `provider` | string | yes |  |  |
+
+### PhotoBox
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `h` | number | yes | at most 1 |  |
+| `w` | number | yes | at most 1 |  |
+| `x` | number | yes | 0 to 1 |  |
+| `y` | number | yes | 0 to 1 |  |
+
+### PhotoInput
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `photo_id` | string | yes | 1 to 64 characters |  |
+| `version_id` | string | yes | 1 to 64 characters |  |
+
+### PhotoPlace
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `box` | [`PhotoBox`](#photobox) | yes |  | Where it went. |
+| `inputs` | array of [`PhotoInput`](#photoinput) | yes |  | The cutout(s) placed. |
 
 ### PhotoSummary
 
@@ -5398,8 +5441,9 @@ One of these:
 | `file_id` | string | yes |  | The full image, a file of yours (files_download_url). |
 | `height` | integer | yes |  |  |
 | `id` | string | yes |  |  |
-| `op` | string | yes | one of `upload`, `adjust`, `ai` | upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai). |
+| `op` | string | yes | one of `upload`, `adjust`, `ai`, `place` | upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai); place: a person put in by hand (see place). |
 | `parent` | string or null | yes |  | The version this was made from; null for the original. |
+| `place` | [`PhotoPlace`](#photoplace) or null | no |  |  |
 | `thumb_id` | string | yes |  |  |
 | `type` | string | yes |  |  |
 | `width` | integer | yes |  |  |

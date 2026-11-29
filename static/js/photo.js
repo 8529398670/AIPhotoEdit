@@ -27,6 +27,7 @@ const Photo = {
     this.placeTools();
     PhotoAdjust.init();
     PhotoEdit.init( me );
+    PhotoInsert.init( me );
     window.addEventListener( "nav" , ( event ) => {
       // The way back and the title sit in the top bar on this screen only.
       const onPhoto = event.detail.screen === "photo";
@@ -132,7 +133,15 @@ const Photo = {
   describe( version ) {
     if ( version.op === "upload" ) return I18n.get( "photo.original" );
     if ( version.op === "ai" && version.ai ) {
-      return I18n.get( "edit.ai_version" ).replace( "{model}" , PhotoEdit.modelLabel( version.ai.provider , version.ai.model ) );
+      const model = PhotoEdit.modelLabel( version.ai.provider , version.ai.model );
+      const added = version.ai.inputs && version.ai.inputs.length ? PhotoInsert.titleOf( version.ai.inputs[ 0 ].photo_id ) : "";
+      if ( version.ai.mode === "insert" ) return I18n.get( "insert.version_insert" ).replace( "{title}" , added ).replace( "{model}" , model );
+      if ( version.ai.mode === "blend" ) return I18n.get( "insert.version_blend" ).replace( "{model}" , model );
+      if ( version.ai.mode === "cutout" ) return I18n.get( "insert.version_cutout" ).replace( "{model}" , model );
+      return I18n.get( "edit.ai_version" ).replace( "{model}" , model );
+    }
+    if ( version.op === "place" && version.place ) {
+      return I18n.get( "insert.version_place" ).replace( "{title}" , PhotoInsert.titleOf( version.place.inputs[ 0 ].photo_id ) );
     }
     const adjust = version.adjust || {};
     const parts = [];
@@ -221,6 +230,7 @@ const Photo = {
     this.paintResults( version );
     const number = this.photo.versions.indexOf( version );
     PhotoEdit.shown( this.photo , version , ( number > 0 ? "#" + number + " " : "" ) + this.describe( version ) );
+    PhotoInsert.shown( this.photo , version );
   },
 
   // The results of one prompt: AI versions made from the same version with the
@@ -228,7 +238,9 @@ const Photo = {
   siblings( version ) {
     if ( version.op !== "ai" || !version.ai ) return [];
     const same = ( other ) => other.op === "ai" && other.ai && other.parent === version.parent
-      && other.ai.prompt === version.ai.prompt && other.ai.provider === version.ai.provider && other.ai.model === version.ai.model;
+      && other.ai.prompt === version.ai.prompt && other.ai.provider === version.ai.provider && other.ai.model === version.ai.model
+      && ( other.ai.mode || "" ) === ( version.ai.mode || "" )
+      && JSON.stringify( [ other.ai.inputs || [] , other.ai.box || null ] ) === JSON.stringify( [ version.ai.inputs || [] , version.ai.box || null ] );
     return this.photo.versions.filter( same );
   },
 

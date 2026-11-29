@@ -131,6 +131,30 @@ Decided in the interview on 2026-11-29.
    run: OpenAI took on GPT Image 2.6 Sunburst/Flare and 2.5 Sunburst and
    dropped 1.5 and mini (retiring 2026-12-01); Gemini's default is Nano
    Banana 2.1. Code: `app/models/ai_models.py`, `static/js/ai_models.js`.
-4. **Insert a person:** a second-photo input, AI insert, cutout + drag-to-place +
-   blend.
+4. **Insert a person** (done 2026-11-29): the Edit with AI card has a
+   **Change it / Add a person** switch. Add a person: **Choose who** (any
+   version of any of your photos, or upload one on the spot), drag a box on
+   the photo where they go, then either
+   - **Let AI add them**: an edit with mode `insert`. The service gets the
+     photo, the person and a guide copy of the photo with the box outlined in
+     red (a model taking only two photos gets the box in words instead);
+     `app/models/compose.py` builds both and the wording. Needs a model that
+     takes 2+ photos; Flux Kontext is refused up front.
+   - **Place them myself**: the person is cut out once (mode `cutout`, kept as
+     a version of their own photo and reused), dragged and sized over the photo
+     (shape locked, flip, soft edges), and saved as a `place` version made in
+     the browser, so the face is exactly theirs. **Blend in** on that version
+     is an optional AI pass (mode `blend`) told to change only light, colour,
+     shadow and edges inside the box.
+   Cutouts are tried best first: fal BiRefNet, then Replicate's background
+   remover, then PhotoCraft's rough one; a service whose key or account is
+   stuck hands over to the next. Edit jobs now carry `mode`, `inputs` and
+   `box`, and AI versions record them. Code: `app/models/compose.py`,
+   `static/js/photo_insert.js`. First real runs (Gemini Nano Banana 2.1):
+   insert put a person inside the box with no outline left; blend kept the
+   framing. Not yet tried with a real person photo against the white wall.
+   Fixed on the way: providers' own `new_max_images`, `not_by_itself`,
+   `complete_list` and `can_discover` were being ignored (dataclass fields
+   shadowed them), so models found by the refresh were saved as taking one
+   photo.
 5. **Sharing:** albums, share links.

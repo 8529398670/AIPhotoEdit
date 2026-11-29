@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
+import msgspec
 from msgspec import Meta
 from starlette.requests import Request
 
@@ -23,13 +24,13 @@ from app.apidocs import PATH, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
-from app.models import ai_keys, edits, presets, to_iso
+from app.models import ai_keys, compose, edits, presets, to_iso
 from app.models import photos as photo_models
 from app.providers import run as ai_run
 from app.routes.helpers import DateTime, Refused, get_store
 from app.routes.logs import audit
 from app.routes.mcp_tools import files_on
-from app.routes.photos import PhotoPath, _mine
+from app.routes.photos import Box, InputRef, PhotoPath, _mine, source_version
 
 
 class EditJob(Reply):
@@ -55,6 +56,9 @@ class EditJob(Reply):
     ]
     source: Annotated[Literal["own", "server", "none", ""], Meta(description="Whose key it used: yours, the shared one (counted), none needed; empty before it starts.")]
     stopping: Annotated[bool, Meta(description="Asked to stop: it ends after the result it is waiting for.")]
+    mode: Annotated[str, Meta(description="Empty for a plain edit; insert, blend or cutout (see photos_edit).")]
+    inputs: list[InputRef]
+    box: Box | None
     created_at: DateTime
     started_at: DateTime | None
     finished_at: DateTime | None
@@ -77,6 +81,9 @@ def job_row(job: edits.Job) -> EditJob:
         error_kind=job.error_kind,
         source=job.source,  # type: ignore[arg-type]
         stopping=job.stop and not job.finished,
+        mode=job.mode,
+        inputs=[msgspec.convert(each, InputRef) for each in job.inputs],
+        box=None if job.box is None else msgspec.convert(job.box, Box),
         created_at=to_iso(job.created_at),
         started_at=to_iso(job.started_at),
         finished_at=to_iso(job.finished_at),
@@ -90,6 +97,16 @@ class StartEdit(PhotoPath):
     prompt: Annotated[str, Meta(max_length=ai_run.PROMPT_MAX, description="What to change, in plain words. PhotoCraft's fixes take none.")] = ""
     count: Annotated[int, Meta(ge=1, le=ai_run.RESULTS_MAX, description="How many results to make side by side, each its own version.")] = 1
     preset_id: Annotated[str, Meta(max_length=64, description="The preset the prompt came from, to remember it; optional.")] = ""
+    mode: Annotated[
+        Literal["", "insert", "blend", "cutout"],
+        Meta(description="insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match "
+             "the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no "
+             "prompt). Empty for a plain edit."),
+    ] = ""
+    inputs: Annotated[
+        list[InputRef], Meta(max_length=edits.MAX_INPUTS, description="Other versions of your photos to use: for insert, the person."),
+    ] = []
+    box: Annotated[Box | None, Meta(description="For insert and blend: where the person goes or is.")] = None
 
 
 @route(
@@ -110,8 +127,18 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
     photo = _mine(request, body.photo_id)
     if photo.version(body.version_id) is None:
         raise Refused(404, str(photo_models.NoSuchVersionError()))
+    if body.mode == edits.MODE_INSERT and (not body.inputs or body.box is None):
+        raise Refused(400, "pick the person to add and where they go")
+    if body.mode == edits.MODE_BLEND and body.box is None:
+        raise Refused(400, "say where the person to blend in is")
+    for each in body.inputs:
+        source_version(request, each)
+    box = None if body.box is None else msgspec.to_builtins(body.box)
     try:
-        provider, _, prompt = ai_run.check_request(store, body.provider, body.model, body.prompt, 1, body.count)
+        provider, model, _ = ai_run.check_request(store, body.provider, body.model, body.prompt or "-", 1, body.count)
+        full, guide = compose.plan(body.mode, body.prompt, box, len(body.inputs), model.max_images)
+        ai_run.check_request(store, body.provider, body.model, full, 1 + len(body.inputs) + guide, body.count)
+        prompt = body.prompt.strip()
         choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     except ai_run.EditError as error:
         raise Refused(400, str(error)) from None
@@ -125,11 +152,14 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
                 raise Refused(409, str(ai_keys.AllowanceUsedError(limit, body.count, left)))
     preset_id = body.preset_id if body.preset_id and presets.get_preset(store, body.preset_id) else ""
     try:
-        job = edits.create_job(store, user_id, photo.id, body.version_id, provider.id, body.model, prompt, body.count, preset_id)
+        job = edits.create_job(
+            store, user_id, photo.id, body.version_id, provider.id, body.model, prompt, body.count, preset_id,
+            mode=body.mode, inputs=[msgspec.to_builtins(each) for each in body.inputs], box=box,
+        )
     except edits.TooManyEditsError as error:
         raise Refused(409, str(error)) from None
     request.app.state.edits.submit(job.id)
-    audit(request, KIND_ADMIN, "AI edit asked for", {"photo_id": photo.id, "edit_id": job.id, "provider": provider.id, "count": body.count})
+    audit(request, KIND_ADMIN, "AI edit asked for", {"photo_id": photo.id, "edit_id": job.id, "provider": provider.id, "count": body.count, "mode": body.mode})
     return job_row(job)
 
 

@@ -2589,8 +2589,10 @@
             "type": "integer"
           },
           "op": {
+            "description": "adjust: crop/rotate/resize; place: a cutout put in by hand (give place).",
             "enum": [
-              "adjust"
+              "adjust",
+              "place"
             ],
             "type": "string"
           },
@@ -2601,6 +2603,79 @@
           "photo_id": {
             "description": "The photo's id, from GET /api/photos (photos_list over MCP).",
             "type": "string"
+          },
+          "place": {
+            "oneOf": [
+              {
+                "properties": {
+                  "box": {
+                    "description": "Where it went.",
+                    "properties": {
+                      "h": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "w": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "x": {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "y": {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "h",
+                      "w",
+                      "x",
+                      "y"
+                    ],
+                    "type": "object"
+                  },
+                  "inputs": {
+                    "description": "The cutout(s) placed.",
+                    "items": {
+                      "properties": {
+                        "photo_id": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "version_id": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "photo_id",
+                        "version_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 3,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "box",
+                  "inputs"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "thumb_id": {
             "description": "A small copy of it, uploaded the same way.",
@@ -2797,12 +2872,85 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "box": {
+            "description": "For insert and blend: where the person goes or is.",
+            "oneOf": [
+              {
+                "properties": {
+                  "h": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "w": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "x": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "y": {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "h",
+                  "w",
+                  "x",
+                  "y"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "count": {
             "default": 1,
             "description": "How many results to make side by side, each its own version.",
             "maximum": 4,
             "minimum": 1,
             "type": "integer"
+          },
+          "inputs": {
+            "description": "Other versions of your photos to use: for insert, the person.",
+            "items": {
+              "properties": {
+                "photo_id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "version_id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "photo_id",
+                "version_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "mode": {
+            "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit.",
+            "enum": [
+              "",
+              "insert",
+              "blend",
+              "cutout"
+            ],
+            "type": "string"
           },
           "model": {
             "description": "One of that service's model ids.",

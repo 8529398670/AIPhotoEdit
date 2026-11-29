@@ -36,6 +36,13 @@ def fetch_result(url: str, service: str) -> Image:
     return image_from(reply.body)
 
 
+def output_url(output: object) -> str:
+    """The picture's URL from a prediction's output: a list of URLs for an
+    editor, a single URL string for a one-job tool such as a background remover."""
+    url = output[0] if isinstance(output, list) and output else output
+    return url if isinstance(url, str) else ""
+
+
 class Replicate(Provider):
     def _auth(self, key: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {key}"}
@@ -92,7 +99,9 @@ class Replicate(Provider):
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         urls = [self._upload(key, image, index) for index, image in enumerate(images)]
-        payload: dict = {"input": {"prompt": prompt, model.input: urls if model.many else urls[0], "output_format": "png"}}
+        given = urls if model.many else urls[0]
+        # A one-job tool takes the photo alone; its other inputs have defaults.
+        payload: dict = {"input": {"prompt": prompt, model.input: given, "output_format": "png"} if model.prompt else {model.input: given}}
         target = f"{BASE}/models/{model.id}/predictions"
         if model.version:
             payload["version"] = model.version
@@ -123,9 +132,8 @@ class Replicate(Provider):
             error = str(prediction.get("error") or prediction.get("status") or "no result")
             kind = FAIL_REFUSED if "sensitive" in error.lower() or "nsfw" in error.lower() else FAIL_FAILED
             raise ProviderError(f"{SERVICE}: {error[:300]}", kind)
-        output = prediction.get("output")
-        url = output[0] if isinstance(output, list) and output else output
-        if not isinstance(url, str) or not url:
+        url = output_url(prediction.get("output"))
+        if not url:
             raise ProviderError(f"{SERVICE} sent back no picture")
         return fetch_result(url, SERVICE)
 
@@ -138,5 +146,9 @@ PROVIDER = Replicate(
     models=[
         Model("black-forest-labs/flux-kontext-pro", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo.", input="input_image"),
         Model("google/nano-banana", "Nano Banana", max_images=3, description="Google's model, billed through Replicate.", input="image_input", many=True),
+    ],
+    cutout_models=[
+        Model("851-labs/background-remover", "Background remover", prompt=False, description="Cuts the subject out, with a transparent background.", input="image",
+              version="a029dff38972b5fda4ec5d75d7d1cd25aeff621d2cf4946a41055d7db66b80bc"),
     ],
 )

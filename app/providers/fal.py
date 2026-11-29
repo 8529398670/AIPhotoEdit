@@ -28,6 +28,16 @@ def _detail(reply: http.Reply) -> str:
     return reply.body[:200].decode("utf-8", "replace")
 
 
+def result_url(data: dict) -> str:
+    """Where the picture is, from a reply: {"images": [{"url"}]} for an
+    editor, {"image": {"url"}} for a one-job tool such as a background remover."""
+    single = data.get("image")
+    if isinstance(single, dict) and single.get("url"):
+        return str(single["url"])
+    listed = data.get("images") or [{}]
+    return str((listed[0] if isinstance(listed[0], dict) else {}).get("url", ""))
+
+
 class Fal(Provider):
     def check(self, key: str) -> None:
         """fal has no cheap "who am I". A request with no input is refused
@@ -89,7 +99,10 @@ class Fal(Provider):
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         uris = [image.data_uri() for image in images]
-        payload = {"prompt": prompt, model.input: uris if model.many else uris[0], "num_images": 1, "output_format": "png"}
+        if model.prompt:
+            payload = {"prompt": prompt, model.input: uris if model.many else uris[0], "num_images": 1, "output_format": "png"}
+        else:
+            payload = {model.input: uris if model.many else uris[0]}
         try:
             reply = http.post_json(f"{BASE}/{model.id}", payload, {"Authorization": f"Key {key}"}, timeout=300)
         except http.HttpError as error:
@@ -102,7 +115,7 @@ class Fal(Provider):
         data = reply.json() or {}
         if any(data.get("has_nsfw_concepts") or []):
             raise ProviderError(f"{SERVICE} would not make this picture", FAIL_REFUSED)
-        result = (data.get("images") or [{}])[0].get("url", "")
+        result = result_url(data)
         if result.startswith("data:"):
             return image_from(base64.b64decode(result.split(",", 1)[1]))
         if not result:
@@ -118,5 +131,8 @@ PROVIDER = Fal(
     models=[
         Model("fal-ai/flux-pro/kontext", "Flux Kontext Pro", max_images=1, description="Precise edits to one photo.", input="image_url"),
         Model("fal-ai/nano-banana/edit", "Nano Banana", max_images=3, description="Google's model, billed through fal.", input="image_urls", many=True),
+    ],
+    cutout_models=[
+        Model("fal-ai/birefnet", "BiRefNet", prompt=False, description="Cuts the subject out, with a transparent background.", input="image_url"),
     ],
 )

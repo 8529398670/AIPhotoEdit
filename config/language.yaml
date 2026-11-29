@@ -791,6 +791,49 @@ edit:
   ai_version: "AI: {model}"
   prompt_quote: "“{prompt}”"
 
+# Adding a person to a photo (photo_insert.js): pick them from any version of
+# any of your photos, draw a box where they go, then let AI add them or place
+# a cutout of them by hand and, if wanted, let AI blend it in.
+insert:
+  mode_label: "What to do"
+  mode_edit: "Change it"
+  mode_insert: "Add a person"
+  nobody: "Nobody chosen yet."
+  who: "{title} · {label}"
+  choose: "Choose who"
+  where_hint: "Drag on the photo to show where they go."
+  where_set: "Marked where they go. Drag again to change it."
+  clear_box: "Clear"
+  prompt_label: "Anything else? (optional)"
+  prompt_placeholder: "For example: standing next to Grandma, with a hand on her shoulder."
+  run_ai: "Let AI add them"
+  run_place: "Place them myself"
+  need_person: "Choose who to add first."
+  need_box: "Drag a box on the photo where they should go."
+  need_images: "{model} takes only one photo. Pick another model, such as Gemini or GPT Image."
+  pick_photo: "Who to add"
+  pick_version: "Which version of {title}?"
+  back: "All photos"
+  upload: "Upload a new photo"
+  uploading: "Uploading… {percent}%"
+  loading: "Loading…"
+  no_photos: "No other photos yet. Upload one of the person, ideally against a plain wall."
+  same_photo: "This photo"
+  # The cutout: the person with the background taken away, made once and kept
+  # as a version of their photo.
+  cutting: "Cutting them out with {service}… {seconds}s"
+  cut_failed: "Couldn't cut them out: {error}"
+  no_cutout: "Nothing here can cut a person out yet. Ask the owner to add a fal or Replicate key."
+  place_hint: "Drag them into place; drag the corner to resize."
+  soft_edges: "Soft edges"
+  saving: "Saving… {percent}%"
+  blend: "Blend in"
+  version_insert: "Added {title} (AI: {model})"
+  version_blend: "Blended in (AI: {model})"
+  version_cutout: "Cut out (AI: {model})"
+  version_place: "Placed {title}"
+  someone: "someone"
+
 # Only offered to non-admin accounts: an admin can never be signed in to
 # through an invite link, so a PIN would protect nothing.
 pin:

@@ -49,6 +49,28 @@ class Adjust(Reply):
     long_edge: Annotated[int, Meta(ge=16, le=20000, description="Resized so the longer side is this many pixels.")] | None = None
 
 
+Fraction = Annotated[float, Meta(ge=0, le=1)]
+
+
+class Box(Reply):
+    """A rectangle on a photo, as fractions of its width and height from the
+    top left, so it fits any size of the same picture."""
+
+    api_name: ClassVar[str] = "PhotoBox"
+    x: Fraction
+    y: Fraction
+    w: Annotated[float, Meta(gt=0, le=1)]
+    h: Annotated[float, Meta(gt=0, le=1)]
+
+
+class InputRef(Reply):
+    """One version of one of your photos, used in making another."""
+
+    api_name: ClassVar[str] = "PhotoInput"
+    photo_id: Annotated[str, Meta(min_length=1, max_length=64)]
+    version_id: Annotated[str, Meta(min_length=1, max_length=64)]
+
+
 class AiEdit(Reply):
     """What an AI edit was, for a version it made."""
 
@@ -58,13 +80,27 @@ class AiEdit(Reply):
     prompt: str
     job: Annotated[str, Meta(description="The edit that made it (edits_get); results of one request share it.")]
     preset_id: str = ""
+    mode: Annotated[str, Meta(description="Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed.")] = ""
+    inputs: Annotated[list[InputRef], Meta(description="Other photos it used, such as the person added.")] = []
+    box: Annotated[Box | None, Meta(description="Where the person was to go.")] = None
+
+
+class Place(Reply):
+    """What a place put in, for a version made by hand from a cutout."""
+
+    api_name: ClassVar[str] = "PhotoPlace"
+    inputs: Annotated[list[InputRef], Meta(min_length=1, max_length=3, description="The cutout(s) placed.")]
+    box: Annotated[Box, Meta(description="Where it went.")]
 
 
 class Version(Reply):
     api_name: ClassVar[str] = "PhotoVersion"
     id: str
     parent: Annotated[str | None, Meta(description="The version this was made from; null for the original.")]
-    op: Annotated[Literal["upload", "adjust", "ai"], Meta(description="upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai).")]
+    op: Annotated[
+        Literal["upload", "adjust", "ai", "place"],
+        Meta(description="upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai); place: a person put in by hand (see place)."),
+    ]
     file_id: Annotated[str, Meta(description="The full image, a file of yours (files_download_url).")]
     thumb_id: str
     type: str
@@ -73,6 +109,7 @@ class Version(Reply):
     created_at: DateTime
     adjust: Adjust | None = None
     ai: AiEdit | None = None
+    place: Place | None = None
 
 
 class PhotoSummary(Reply):
@@ -100,6 +137,7 @@ class Photo(Reply):
 def _version_row(version: models.Version) -> Version:
     adjust = None if version.adjust is None else msgspec.convert(version.adjust, Adjust)
     ai = None if version.ai is None else msgspec.convert(version.ai, AiEdit)
+    place = None if version.place is None else msgspec.convert(version.place, Place)
     return Version(
         id=version.id,
         parent=version.parent,
@@ -112,6 +150,7 @@ def _version_row(version: models.Version) -> Version:
         created_at=to_iso(version.created_at),
         adjust=adjust,
         ai=ai,
+        place=place,
     )
 
 
@@ -153,6 +192,15 @@ def _mine(request: Request, photo_id: str) -> models.Photo:
     if photo is None or photo.deleted or photo.user_id != actor_from(request).user.id:
         raise Refused(404, str(models.NoSuchPhotoError()))
     return photo
+
+
+def source_version(request: Request, ref: InputRef) -> tuple[models.Photo, models.Version]:
+    """A version of one of your photos, to use in making another, or 404."""
+    photo = _mine(request, ref.photo_id)
+    version = photo.version(ref.version_id)
+    if version is None or version.deleted:
+        raise Refused(404, str(models.NoSuchVersionError()))
+    return photo, version
 
 
 class PhotoPath(RequestType):
@@ -267,12 +315,13 @@ def set_current(request: Request, body: SetCurrent) -> Photo:
 
 class AddVersion(PhotoPath):
     parent_id: Annotated[str, Meta(description="The version this one was made from.")]
-    op: Literal["adjust"]
+    op: Annotated[Literal["adjust", "place"], Meta(description="adjust: crop/rotate/resize; place: a cutout put in by hand (give place).")]
     file_id: Annotated[FileId, Meta(description="The new image, uploaded with purpose \"photo\".")]
     thumb_id: Annotated[FileId, Meta(description="A small copy of it, uploaded the same way.")]
     width: Dimension
     height: Dimension
     adjust: Adjust | None = None
+    place: Place | None = None
 
 
 class NewVersion(Photo):
@@ -292,9 +341,17 @@ class NewVersion(Photo):
 def add_version(request: Request, body: AddVersion) -> NewVersion:
     image = models.Image(body.file_id, body.thumb_id, body.width, body.height)
     adjust: dict[str, Any] | None = None if body.adjust is None else msgspec.to_builtins(body.adjust)
+    place: dict[str, Any] | None = None
+    if body.op == models.OP_PLACE:
+        if body.place is None:
+            raise Refused(400, "say what was placed and where")
+        for each in body.place.inputs:
+            source_version(request, each)
+        place = msgspec.to_builtins(body.place)
     try:
         photo, version = models.add_version(
             get_store(request), get_config(request), body.photo_id, actor_from(request).user.id, body.parent_id, body.op, image, adjust,
+            place=place,
         )
     except models.PhotoError as error:
         raise _refusal(error) from None

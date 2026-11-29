@@ -31,9 +31,11 @@ The product brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
   endpoint.
 - Encrypted records, encrypted file uploads, activity log, scheduled backups,
   webhooks and Prometheus metrics (each switchable in `config/config.yaml`).
+- Add a person from any version of another photo: drag a box where they go,
+  then let AI add them, or place an AI cutout of them by hand and optionally
+  let AI blend it in.
 
-Still planned per the brief: inserting a second person into a photo
-(cutout, placement and blending), albums and share links.
+Still planned per the brief: albums and share links.
 
 ## AI providers
 

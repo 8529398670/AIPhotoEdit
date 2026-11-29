@@ -25,6 +25,7 @@ from app.models import ai_keys as models
 from app.models import ai_models
 from app.models import users
 from app.providers import BY_ID, KEYED, PROVIDERS, offered
+from app.providers import run as ai_run
 from app.providers.base import FAIL_KEY, ProviderError
 from app.routes.helpers import DateTime, Refused, get_config, get_store, restore_refusal, run
 from app.routes.logs import audit
@@ -74,10 +75,21 @@ class Allowance(Reply):
     left: Annotated[int | None, Meta(description="null for no limit.")]
 
 
+class Cutout(Reply):
+    """A background-removal model, for cutting a person out of their photo."""
+
+    api_name: ClassVar[str] = "AiCutout"
+    provider: str
+    model: str
+    label: str
+    service_label: str
+
+
 class AiStatus(Reply):
     api_name: ClassVar[str] = "AiStatus"
     services: list[AiService]
     allowance: Allowance
+    cutouts: Annotated[list[Cutout], Meta(description="Background removal you can run now, best first: photos_edit with mode cutout.")] = []
 
 
 def _key_row(key: models.Key) -> AiKey:
@@ -119,7 +131,11 @@ def status_of(request: Request) -> AiStatus:
             shared_key=provider.id in shared,
             uses=uses,  # type: ignore[arg-type]
         ))
-    return AiStatus(services=services, allowance=allowance_of(store, user_id))
+    cutouts = [
+        Cutout(provider=provider.id, model=model.id, label=model.label, service_label=provider.label)
+        for provider, model in ai_run.cutout_choices(store, user_id)
+    ]
+    return AiStatus(services=services, allowance=allowance_of(store, user_id), cutouts=cutouts)
 
 
 @route(

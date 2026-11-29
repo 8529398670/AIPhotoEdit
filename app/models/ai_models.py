@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import io
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from app.core.db import BUCKET_AI_MODELS, Record, Store
@@ -116,7 +116,13 @@ class State:
     def every(self, provider: Provider) -> list[tuple[Model, bool]]:
         """Each model with whether it came with the app, newest first."""
         builtin_ids = {model.id for model in provider.models}
-        rows = [(model, True) for model in provider.models] + [(model, False) for model in self.added if model.id not in builtin_ids]
+        added = [model for model in self.added if model.id not in builtin_ids]
+        # A service that takes every model the same way (no per-model lookup
+        # in describe) gives each its new_max_images. Models saved before that
+        # existed say 1, which would stop them taking a person to add.
+        if type(provider).describe is Provider.describe:
+            added = [replace(model, max_images=max(model.max_images, provider.new_max_images)) for model in added]
+        rows = [(model, True) for model in provider.models] + [(model, False) for model in added]
         places = {model.id: index for index, model in enumerate(provider.models)}
         return sorted(rows, key=lambda row: -self.rank(row[0].id, places.get(row[0].id, len(places))))
 

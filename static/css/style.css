@@ -813,6 +813,21 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   border-radius: var(--bs-border-radius); background: rgba(0, 0, 0, 0.45); color: #fff; font-weight: 600; text-align: center; padding: 1rem;
 }
 .photo-busy[hidden] { display: none; }
+/* Add a person (photo_insert.js): the frame is the image's own size, so the
+   box and the placed cutout are positioned in fractions of the image. */
+.photo-frame { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.photo-mark { position: absolute; inset: 0; touch-action: none; user-select: none; }
+.photo-mark[hidden] { display: none; }
+.photo-mark.marking { cursor: crosshair; }
+.photo-mark-box { position: absolute; border: 3px dashed #ff2d55; background: rgba(255, 45, 85, 0.12); border-radius: 2px; pointer-events: none; }
+.photo-mark-box[hidden], .photo-place-img[hidden], .photo-place-handle[hidden] { display: none; }
+.photo-place-img { position: absolute; cursor: move; outline: 1px dashed rgba(255, 255, 255, 0.85); max-width: none; }
+.photo-place-img.flipped { transform: scaleX(-1); }
+.photo-place-handle {
+  position: absolute; width: 1.1rem; height: 1.1rem; margin: -0.55rem 0 0 -0.55rem; border-radius: 50%;
+  background: var(--bs-primary); border: 2px solid #fff; cursor: nwse-resize; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.insert-tile-img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bs-tertiary-bg); }
 .ai-busy #photo-ai-form, .ai-busy #photo-results, .ai-busy #photo-tree { opacity: 0.55; pointer-events: none; }
 /* The photo's title in the top bar (photo.js): the bar's text color, and a
    long title cut short rather than pushing the tools off the bar. */

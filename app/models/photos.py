@@ -34,7 +34,9 @@ OP_UPLOAD = "upload"
 OP_ADJUST = "adjust"
 # Made by an AI service (or PhotoCraft) from a prompt: see app/models/edits.py.
 OP_AI = "ai"
-OPS = (OP_UPLOAD, OP_ADJUST, OP_AI)
+# A person from another photo placed in by hand, in the browser: see place.
+OP_PLACE = "place"
+OPS = (OP_UPLOAD, OP_ADJUST, OP_AI, OP_PLACE)
 
 # What the first bytes of a supported image look like, and what it is served as.
 IMAGE_TYPES = (
@@ -112,6 +114,9 @@ class Version:
     # What an AI edit was: provider, model, prompt, source (whose key), and
     # job, the edit that made it -- results of one request share it.
     ai: dict[str, Any] | None = None
+    # What a place put in: inputs (photo_id, version_id of the cutout) and
+    # box, where it went, as fractions of the image. See routes/photos.Place.
+    place: dict[str, Any] | None = None
     deleted_at: datetime | None = None
     deleted_by: int | None = None
 
@@ -133,6 +138,7 @@ class Version:
             "created_at": to_iso(self.created_at),
             "adjust": self.adjust,
             "ai": self.ai,
+            "place": self.place,
             "deleted_at": to_iso(self.deleted_at),
             "deleted_by": self.deleted_by,
         }
@@ -152,6 +158,7 @@ class Version:
             created_at=from_iso(record["created_at"]),
             adjust=record.get("adjust"),
             ai=record.get("ai"),
+            place=record.get("place"),
             deleted_at=from_iso(record.get("deleted_at")),
             deleted_by=record.get("deleted_by"),
         )
@@ -275,7 +282,10 @@ def _take(transaction: Transaction, user_id: int, photo_id: str, image: Image) -
         transaction.put(BUCKET_FILES, file_id, record)
 
 
-def _new_version(parent: str | None, op: str, kinds: tuple[str, str], image: Image, adjust: dict[str, Any] | None, ai: dict[str, Any] | None = None) -> Version:
+def _new_version(
+    parent: str | None, op: str, kinds: tuple[str, str], image: Image, adjust: dict[str, Any] | None,
+    ai: dict[str, Any] | None = None, place: dict[str, Any] | None = None,
+) -> Version:
     return Version(
         id=encryption.url_token(9),
         parent=parent,
@@ -289,6 +299,7 @@ def _new_version(parent: str | None, op: str, kinds: tuple[str, str], image: Ima
         created_at=utc_now(),
         adjust=adjust,
         ai=ai,
+        place=place,
     )
 
 
@@ -361,12 +372,12 @@ def set_current(store: Store, photo_id: str, user_id: int, version_id: str) -> P
 
 def add_version(
     store: Store, cfg: Config, photo_id: str, user_id: int, parent_id: str, op: str, image: Image, adjust: dict[str, Any] | None,
-    ai: dict[str, Any] | None = None, make_current: bool = True,
+    ai: dict[str, Any] | None = None, make_current: bool = True, place: dict[str, Any] | None = None,
 ) -> tuple[Photo, Version]:
     """A new child of parent_id, which becomes the current version unless
     make_current is False (the second and later results of one AI edit)."""
     kinds = check_image(store, cfg, user_id, image)
-    version = _new_version(parent_id, op, kinds, image, adjust, ai)
+    version = _new_version(parent_id, op, kinds, image, adjust, ai, place)
 
     with store.transaction() as transaction:
         record = transaction.get(BUCKET_PHOTOS, photo_id)

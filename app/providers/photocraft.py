@@ -85,4 +85,8 @@ PROVIDER = PhotoCraft(
         Model("black-white", "Black and white", prompt=False),
         Model("remove-background", "Remove background", prompt=False, description="Rough; best on plain backgrounds."),
     ],
+    # The free rough fallback, also listed above.
+    cutout_models=[
+        Model("remove-background", "Remove background", prompt=False, description="Rough; best on plain backgrounds."),
+    ],
 )

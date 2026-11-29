@@ -12,8 +12,8 @@ from typing import Callable
 
 from app.core.db import Store
 from app.models import ai_keys, ai_models
-from app.providers import BY_ID, offered
-from app.providers.base import FAIL_BILLING, FAIL_KEY, Image, ProviderError
+from app.providers import BY_ID, PROVIDERS, offered
+from app.providers.base import FAIL_BILLING, FAIL_KEY, Image, Model, Provider, ProviderError
 
 PROMPT_MAX = 2000
 RESULTS_MAX = 4
@@ -39,7 +39,7 @@ def check_request(store: Store, provider_id: str, model_id: str, prompt: str, im
     provider = BY_ID.get(provider_id)
     if provider is None or not offered(provider):
         raise EditError("no such AI service here")
-    model = ai_models.model_of(store, provider, model_id)
+    model = ai_models.model_of(store, provider, model_id) or provider.cutout_model(model_id)
     if model is None:
         raise EditError(f"{provider.label} has no model called {model_id}")
     prompt = prompt.strip()
@@ -50,6 +50,27 @@ def check_request(store: Store, provider_id: str, model_id: str, prompt: str, im
     if not 1 <= count <= RESULTS_MAX:
         raise EditError(f"ask for 1 to {RESULTS_MAX} results")
     return provider, model, prompt
+
+
+# Best first: the paid cutouts are far cleaner than PhotoCraft's rough one.
+CUTOUT_ORDER = ("fal", "replicate", "photocraft")
+
+
+def cutout_choices(store: Store, user_id: int) -> list[tuple[Provider, Model]]:
+    """The background-removal models this person can run now, best first:
+    only services that are offered and that have a key (theirs or the
+    server's) or need none."""
+    ranked = sorted(PROVIDERS, key=lambda each: CUTOUT_ORDER.index(each.id) if each.id in CUTOUT_ORDER else len(CUTOUT_ORDER))
+    found: list[tuple[Provider, Model]] = []
+    for provider in ranked:
+        if not provider.cutout_models or not offered(provider):
+            continue
+        try:
+            ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
+        except ai_keys.AiKeyError:
+            continue
+        found.extend((provider, model) for model in provider.cutout_models)
+    return found
 
 
 def edit(

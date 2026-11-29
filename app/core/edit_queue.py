@@ -15,8 +15,9 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 from app.core import config_live
+from app.core.config import Config
 from app.core.db import Store
-from app.models import ai_keys, edits, files, images, photos
+from app.models import ai_keys, ai_models, compose, edits, files, images, photos
 from app.providers import BY_ID, run
 from app.providers.base import FAIL_FAILED, Image, ProviderError
 
@@ -66,6 +67,18 @@ class EditQueue:
             except Exception:  # noqa: BLE001
                 pass
 
+    def _input(self, cfg: Config, job: edits.Job, ref: dict) -> Image:
+        """Another of the person's photo versions, ready to send, or
+        LookupError when it is gone or not theirs."""
+        photo = photos.get_photo(self.store, ref.get("photo_id", ""))
+        if photo is None or photo.deleted or photo.user_id != job.user_id:
+            raise LookupError(ref)
+        version = photo.version(ref.get("version_id", ""))
+        file = None if version is None or version.deleted else files.get_file(self.store, version.file_id)
+        if file is None:
+            raise LookupError(ref)
+        return images.for_service(files.read_bytes(cfg, file))
+
     def _work(self, job_id: str) -> None:
         job = edits.get_job(self.store, job_id)
         if job is None or job.state != edits.QUEUED:
@@ -81,11 +94,26 @@ class EditQueue:
             return
         try:
             source = images.for_service(files.read_bytes(cfg, file))
+            extra = [self._input(cfg, job, each) for each in job.inputs]
         except (files.FileMissingError, images.ImageError) as error:
             edits.finish(self.store, job_id, [], f"could not read the photo: {error}", edits.KIND_PHOTO)
             return
-
+        except LookupError:
+            edits.finish(self.store, job_id, [], "a photo it uses was deleted before the edit started", edits.KIND_PHOTO)
+            return
         provider = BY_ID.get(job.provider)
+        model = ai_models.model_of(self.store, provider, job.model) if provider else None
+        model = model or (provider.model(job.model) if provider else None)
+        max_images = model.max_images if model else 1 + len(extra)
+        prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images)
+        sent = [source, *extra]
+        if guide and job.box is not None:
+            try:
+                sent.append(compose.guide_image(source, job.box))
+            except (OSError, ValueError) as error:
+                edits.finish(self.store, job_id, [], f"could not mark where the person goes: {error}", edits.KIND_PHOTO)
+                return
+
         label = provider.label if provider else job.provider
         title = photo.title if photo else "photo"
 
@@ -98,6 +126,8 @@ class EditQueue:
             name = f"{title}-{job.provider}-{len(current.made) + 1 if current else 1}"
             image = images.result_image(self.store, cfg, job.user_id, name, result)
             ai = {"provider": job.provider, "model": job.model, "prompt": job.prompt, "job": job_id, "preset_id": job.preset_id}
+            if job.mode:
+                ai.update(mode=job.mode, inputs=[dict(each) for each in job.inputs], box=job.box)
             try:
                 _, version = photos.add_version(
                     self.store, cfg, job.photo_id, job.user_id, job.parent_id, photos.OP_AI, image, None, ai=ai, make_current=first,
@@ -110,7 +140,7 @@ class EditQueue:
 
         try:
             outcome = run.edit(
-                self.store, cfg.secret_key, job.user_id, job.provider, job.model, job.prompt, [source], job.count,
+                self.store, cfg.secret_key, job.user_id, job.provider, job.model, prompt, sent, job.count,
                 on_start=on_start, on_result=on_result, stop=lambda: edits.stopping(self.store, job_id),
             )
         except run.EditError as error:

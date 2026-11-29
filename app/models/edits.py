@@ -40,6 +40,16 @@ MAX_ACTIVE = 3
 KEEP_DAYS = 30
 RECENT = 10
 
+# What an edit is for, beyond its prompt (app/models/compose.py): a plain
+# edit, a person added (insert), a placed person blended in, or a cutout.
+MODE_PLAIN = ""
+MODE_INSERT = "insert"
+MODE_BLEND = "blend"
+MODE_CUTOUT = "cutout"
+MODES = (MODE_PLAIN, MODE_INSERT, MODE_BLEND, MODE_CUTOUT)
+# Other photos one edit may use besides the one being edited.
+MAX_INPUTS = 3
+
 KIND_INTERRUPTED = "interrupted"
 KIND_PHOTO = "photo"
 
@@ -87,6 +97,11 @@ class Job:
     stop: bool = False
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    mode: str = MODE_PLAIN
+    # Other versions it uses, each {"photo_id", "version_id"}: the person to
+    # add. box is where they go, {"x", "y", "w", "h"} as fractions, or None.
+    inputs: list[dict] = field(default_factory=list)
+    box: dict | None = None
 
     @property
     def finished(self) -> bool:
@@ -114,6 +129,9 @@ class Job:
             "stop": self.stop,
             "started_at": to_iso(self.started_at),
             "finished_at": to_iso(self.finished_at),
+            "mode": self.mode,
+            "inputs": [dict(each) for each in self.inputs],
+            "box": None if self.box is None else dict(self.box),
         }
 
     @classmethod
@@ -139,15 +157,22 @@ class Job:
             stop=bool(record.get("stop")),
             started_at=from_iso(record.get("started_at")),
             finished_at=from_iso(record.get("finished_at")),
+            mode=record.get("mode", MODE_PLAIN),
+            inputs=[dict(each) for each in record.get("inputs") or []],
+            box=record.get("box"),
         )
 
 
-def create_job(store: Store, user_id: int, photo_id: str, parent_id: str, provider: str, model: str, prompt: str, count: int, preset_id: str = "") -> Job:
+def create_job(
+    store: Store, user_id: int, photo_id: str, parent_id: str, provider: str, model: str, prompt: str, count: int, preset_id: str = "",
+    mode: str = MODE_PLAIN, inputs: list[dict] | None = None, box: dict | None = None,
+) -> Job:
     """A queued job. The count of unfinished ones is checked in the same
     transaction that adds it, so two quick requests cannot both pass."""
     job = Job(
         id=encryption.url_token(12), user_id=user_id, photo_id=photo_id, parent_id=parent_id,
         provider=provider, model=model, prompt=prompt, count=count, created_at=utc_now(), preset_id=preset_id,
+        mode=mode, inputs=list(inputs or []), box=box,
     )
     with store.transaction() as transaction:
         active = sum(

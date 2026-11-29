@@ -178,7 +178,7 @@ const PhotoEdit = {
     Dom.swap( line , ...children );
     const prompted = !model || model.prompt;
     Dom.show( Dom.get( "photo-ai-prompt-row" ) , prompted );
-    Dom.show( Dom.get( "photo-ai-presets-row" ) , prompted );
+    Dom.show( Dom.get( "photo-ai-presets-row" ) , prompted && !PhotoInsert.on );
     Dom.get( "photo-ai-run" ).disabled = service.uses === "";
   },
 
@@ -341,6 +341,7 @@ const PhotoEdit = {
 
   async onRun( event ) {
     event.preventDefault();
+    if ( PhotoInsert.on ) return;
     const service = this.service();
     const model = this.model();
     if ( !service || !model || !this.parent ) return;
@@ -374,6 +375,9 @@ const PhotoEdit = {
       prompt: version.ai.prompt,
       count: Number( Dom.get( "photo-ai-count" ).value ) || 1,
       preset_id: version.ai.preset_id || "",
+      mode: version.ai.mode || "",
+      inputs: version.ai.inputs || [],
+      box: version.ai.box || null,
     } );
   },
 
@@ -508,7 +512,7 @@ const PhotoEdit = {
     panel.setAttribute( "aria-busy" , busy ? "true" : "false" );
     Dom.show( Dom.get( "photo-busy" ) , busy );
     [ "photo-ai-form" , "photo-results" , "photo-tree" ].forEach( ( id ) => { Dom.get( id ).inert = busy; } );
-    [ "photo-adjust-button" , "photo-more" , "photo-delete-version" , "photo-delete" ].forEach( ( id ) => { Dom.get( id ).disabled = busy; } );
+    [ "photo-adjust-button" , "photo-more" , "photo-blend" , "photo-delete-version" , "photo-delete" ].forEach( ( id ) => { Dom.get( id ).disabled = busy; } );
     Undo.changed();
   },
 

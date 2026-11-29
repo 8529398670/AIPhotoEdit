@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import re
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from app.models.photos import sniff
 
@@ -85,9 +86,17 @@ class Provider:
     # Where a person gets a key, for the "Add your key" form.
     key_url: str = ""
     models: list[Model] = field(default_factory=list)
+    # One-job background-removal tools, kept apart from models because the
+    # daily refresh deliberately skips one-job tools (not_by_itself). Each
+    # returns an image with transparency, takes no prompt (prompt=False) and
+    # one photo (max_images=1).
+    cutout_models: list[Model] = field(default_factory=list)
 
     def model(self, model_id: str) -> Model | None:
         return next((model for model in self.models if model.id == model_id), None)
+
+    def cutout_model(self, model_id: str) -> Model | None:
+        return next((model for model in self.cutout_models if model.id == model_id), None)
 
     def check(self, key: str) -> None:
         """Raises ProviderError(kind=FAIL_KEY) when the provider refuses the key."""
@@ -95,7 +104,7 @@ class Provider:
 
     # Services change their models every few months, so the list above is
     # only where a new server starts: the owner refreshes it from the service.
-    can_discover: bool = True
+    can_discover: ClassVar[bool] = True
 
     def discover(self, key: str) -> list[Found]:
         """The image-editing models the service offers this key now, best
@@ -110,14 +119,14 @@ class Provider:
 
     # Whether discover() lists everything the service runs, so a model
     # missing from it is gone. Replicate's is one collection, so it is not.
-    complete_list: bool = True
+    complete_list: ClassVar[bool] = True
 
     # How many photos a model found by a refresh is offered with.
-    new_max_images: int = 1
+    new_max_images: ClassVar[int] = 1
 
     # Names a model taken on by itself must not have: cheap cut-downs and
     # previews stay something the owner adds by hand.
-    not_by_itself: tuple[str, ...] = ("preview", "lite", "mini", "latest")
+    not_by_itself: ClassVar[tuple[str, ...]] = ("preview", "lite", "mini", "latest")
 
     def auto_pick(self, found: list[Found], limit: int) -> list[Found]:
         """The newest models worth trying by themselves, newest first: the

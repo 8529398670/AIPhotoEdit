@@ -188,6 +188,29 @@
         ],
         "type": "object"
       },
+      "AiCutout": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "service_label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "model",
+          "provider",
+          "service_label"
+        ],
+        "type": "object"
+      },
       "AiFoundModel": {
         "properties": {
           "description": {
@@ -602,6 +625,13 @@
           "allowance": {
             "$ref": "#/components/schemas/AiAllowance"
           },
+          "cutouts": {
+            "description": "Background removal you can run now, best first: photos_edit with mode cutout.",
+            "items": {
+              "$ref": "#/components/schemas/AiCutout"
+            },
+            "type": "array"
+          },
           "services": {
             "items": {
               "$ref": "#/components/schemas/AiService"
@@ -674,6 +704,16 @@
       },
       "EditJob": {
         "properties": {
+          "box": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "count": {
             "description": "Results asked for.",
             "type": "integer"
@@ -707,12 +747,22 @@
           "id": {
             "type": "string"
           },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoInput"
+            },
+            "type": "array"
+          },
           "made": {
             "description": "The versions made so far, in order.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "mode": {
+            "description": "Empty for a plain edit; insert, blend or cutout (see photos_edit).",
+            "type": "string"
           },
           "model": {
             "type": "string"
@@ -768,6 +818,7 @@
           }
         },
         "required": [
+          "box",
           "count",
           "created_at",
           "error",
@@ -775,7 +826,9 @@
           "failures",
           "finished_at",
           "id",
+          "inputs",
           "made",
+          "mode",
           "model",
           "parent_id",
           "photo_id",
@@ -1704,8 +1757,30 @@
       },
       "PhotoAiEdit": {
         "properties": {
+          "box": {
+            "description": "Where the person was to go.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "description": "Other photos it used, such as the person added.",
+            "items": {
+              "$ref": "#/components/schemas/PhotoInput"
+            },
+            "type": "array"
+          },
           "job": {
             "description": "The edit that made it (edits_get); results of one request share it.",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed.",
             "type": "string"
           },
           "model": {
@@ -1726,6 +1801,78 @@
           "model",
           "prompt",
           "provider"
+        ],
+        "type": "object"
+      },
+      "PhotoBox": {
+        "properties": {
+          "h": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "w": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "x": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "h",
+          "w",
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "PhotoInput": {
+        "properties": {
+          "photo_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo_id",
+          "version_id"
+        ],
+        "type": "object"
+      },
+      "PhotoPlace": {
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/PhotoBox",
+            "description": "Where it went."
+          },
+          "inputs": {
+            "description": "The cutout(s) placed.",
+            "items": {
+              "$ref": "#/components/schemas/PhotoInput"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "box",
+          "inputs"
         ],
         "type": "object"
       },
@@ -1809,11 +1956,12 @@
             "type": "string"
           },
           "op": {
-            "description": "upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai).",
+            "description": "upload: the original; adjust: crop/rotate/resize; ai: an AI edit (see ai); place: a person put in by hand (see place).",
             "enum": [
               "upload",
               "adjust",
-              "ai"
+              "ai",
+              "place"
             ],
             "type": "string"
           },
@@ -1822,6 +1970,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPlace"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "thumb_id": {
@@ -16482,6 +16640,17 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "box": {
+                    "description": "For insert and blend: where the person goes or is.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PhotoBox"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "count": {
                     "default": 1,
                     "description": "How many results to make side by side, each its own version.",
@@ -16491,6 +16660,24 @@
                   },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "inputs": {
+                    "description": "Other versions of your photos to use: for insert, the person.",
+                    "items": {
+                      "$ref": "#/components/schemas/PhotoInput"
+                    },
+                    "maxItems": 3,
+                    "type": "array"
+                  },
+                  "mode": {
+                    "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit.",
+                    "enum": [
+                      "",
+                      "insert",
+                      "blend",
+                      "cutout"
+                    ],
                     "type": "string"
                   },
                   "model": {
@@ -16789,14 +16976,26 @@
                     "type": "integer"
                   },
                   "op": {
+                    "description": "adjust: crop/rotate/resize; place: a cutout put in by hand (give place).",
                     "enum": [
-                      "adjust"
+                      "adjust",
+                      "place"
                     ],
                     "type": "string"
                   },
                   "parent_id": {
                     "description": "The version this one was made from.",
                     "type": "string"
+                  },
+                  "place": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PhotoPlace"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "thumb_id": {
                     "description": "A small copy of it, uploaded the same way.",
