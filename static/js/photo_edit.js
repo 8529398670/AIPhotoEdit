@@ -24,6 +24,8 @@ const PhotoEdit = {
   lines: {},
   timer: 0,
   turn: 0,
+  // True from pressing Run until the server has the job.
+  starting: false,
 
   init( me ) {
     this.me = me;
@@ -45,6 +47,9 @@ const PhotoEdit = {
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen !== "photo" ) this.stopPolling();
     } );
+    // An undo now could take away the very version the edit is working
+    // from, so undo and redo wait while one runs on the photo showing.
+    Undo.blocker = () => Nav.current() === "photo" && this.busy();
     this.paintCount();
     this.paintChars();
   },
@@ -313,6 +318,7 @@ const PhotoEdit = {
       this.jobs = {};
       this.lines = {};
       Dom.clear( Dom.get( "photo-ai-jobs" ) );
+      this.paintBusy();
       this.pickUp( photo.id );
     }
     if ( !this.status ) this.refresh();
@@ -372,13 +378,19 @@ const PhotoEdit = {
   },
 
   async start( fields ) {
+    if ( this.busy() ) return;
     const photoId = this.photoId;
     let job;
+    this.starting = true;
+    this.paintBusy();
     try {
       job = await Api.startEdit( photoId , fields );
     } catch ( error ) {
       App.showError( error.message );
       return;
+    } finally {
+      this.starting = false;
+      this.paintBusy();
     }
     if ( photoId !== this.photoId ) return;
     this.track( job , true );
@@ -390,6 +402,7 @@ const PhotoEdit = {
     this.jobs[ job.id ] = job;
     if ( this.lines[ job.id ] ) {
       this.paintLine( job );
+      this.paintBusy();
       return;
     }
     const text = Dom.el( "span" , { class: "flex-grow-1 small text-break" } );
@@ -413,6 +426,7 @@ const PhotoEdit = {
     this.lines[ job.id ] = { box , text , spinner , stop , dismiss , fresh , seen: job.made.length };
     Dom.get( "photo-ai-jobs" ).prepend( box );
     this.paintLine( job );
+    this.paintBusy();
   },
 
   seconds( job ) {
@@ -463,6 +477,7 @@ const PhotoEdit = {
     if ( line ) line.box.remove();
     delete this.lines[ jobId ];
     delete this.jobs[ jobId ];
+    this.paintBusy();
   },
 
   async cancel( jobId ) {
@@ -477,6 +492,24 @@ const PhotoEdit = {
 
   unfinished() {
     return Object.values( this.jobs ).filter( ( job ) => job.state === "queued" || job.state === "running" );
+  },
+
+  // An edit on its way or running on this photo: until it ends, nothing that
+  // would change the photo can be done (each job's Stop still works).
+  busy() {
+    return this.starting || this.unfinished().length > 0;
+  },
+
+  paintBusy() {
+    const busy = this.busy();
+    const panel = Dom.get( "photo-panel" );
+    if ( panel.classList.contains( "ai-busy" ) === busy ) return;
+    panel.classList.toggle( "ai-busy" , busy );
+    panel.setAttribute( "aria-busy" , busy ? "true" : "false" );
+    Dom.show( Dom.get( "photo-busy" ) , busy );
+    [ "photo-ai-form" , "photo-results" , "photo-tree" ].forEach( ( id ) => { Dom.get( id ).inert = busy; } );
+    [ "photo-adjust-button" , "photo-more" , "photo-delete-version" , "photo-delete" ].forEach( ( id ) => { Dom.get( id ).disabled = busy; } );
+    Undo.changed();
   },
 
   stopPolling() {

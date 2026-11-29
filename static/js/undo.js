@@ -45,6 +45,10 @@ const Undo = {
   // Set while a step runs, so UI code the step triggers does not record the
   // step a second time.
   replaying: false,
+  // Set by a screen that must not be disturbed for a while (an AI edit
+  // running on the photo showing): while it answers true, undo and redo wait
+  // and say why. See PhotoEdit.init.
+  blocker: null,
 
   async run( action ) {
     await action.do();
@@ -60,6 +64,7 @@ const Undo = {
     if ( action.merge && last && last.merge === action.merge && now - last.at < this.mergeWindow ) {
       last.redo = action.redo;
       last.at = now;
+      this.changed();
       return;
     }
     this.done.push( {
@@ -73,6 +78,7 @@ const Undo = {
       at: now,
     } );
     if ( this.done.length > this.limit ) this.done.shift();
+    this.changed();
     // Labels are written to follow "Undone:", so one opening a sentence gets
     // a capital: "Name changed · Undo".
     if ( action.toast && action.label ) this.offer( action.label.charAt( 0 ).toUpperCase() + action.label.slice( 1 ) , "undo" );
@@ -95,6 +101,44 @@ const Undo = {
   clear() {
     this.done = [];
     this.undone = [];
+    this.changed();
+  },
+
+  blocked() {
+    return Boolean( this.blocker && this.blocker() );
+  },
+
+  // Tells the top bar's buttons (and anything else listening) that what
+  // undo and redo would do has changed.
+  changed() {
+    window.dispatchEvent( new CustomEvent( "undo-change" ) );
+  },
+
+  // The top bar's Undo and Redo: enabled when there is a step to take, and
+  // named after it ("Undo photo deleted").
+  paintButtons() {
+    const paint = ( id , stack , key , withKey ) => {
+      const button = document.getElementById( id );
+      if ( !button ) return;
+      const next = stack[ stack.length - 1 ];
+      button.disabled = !next || this.busy || this.blocked();
+      const name = next && next.label ? I18n.get( withKey ).replace( "{label}" , next.label ) : I18n.get( key );
+      if ( name ) {
+        button.title = name;
+        button.setAttribute( "aria-label" , name );
+      }
+    };
+    paint( "nav-undo" , this.done , "undo.button" , "undo.button_with" );
+    paint( "nav-redo" , this.undone , "undo.redo_button" , "undo.redo_with" );
+  },
+
+  initButtons() {
+    const undo = document.getElementById( "nav-undo" );
+    const redo = document.getElementById( "nav-redo" );
+    if ( undo ) undo.addEventListener( "click" , () => this.undo() );
+    if ( redo ) redo.addEventListener( "click" , () => this.redo() );
+    window.addEventListener( "undo-change" , () => this.paintButtons() );
+    this.paintButtons();
   },
 
   // A form calls this once it has saved: the field it was typed in lets go
@@ -119,6 +163,10 @@ const Undo = {
   // overwritten.
   async step( from , to , direction , messageKey , opposite ) {
     if ( this.busy ) return;
+    if ( this.blocked() ) {
+      if ( from.length ) Dom.toast( I18n.get( "undo.wait_ai" ) , "ok" );
+      return;
+    }
     const action = from.pop();
     if ( !action ) {
       Dom.toast( I18n.get( "undo.nothing" ) , "ok" );
@@ -126,6 +174,7 @@ const Undo = {
     }
     this.busy = true;
     this.replaying = true;
+    this.changed();
     try {
       if ( action.screen && this.hasNav() && Nav.current() !== action.screen ) Nav.show( action.screen );
       await action[ direction ]();
@@ -140,6 +189,7 @@ const Undo = {
     } finally {
       this.replaying = false;
       this.busy = false;
+      this.changed();
     }
   },
 
@@ -183,3 +233,5 @@ const Undo = {
 };
 
 document.addEventListener( "keydown" , ( event ) => Undo.onKey( event ) );
+if ( document.readyState === "loading" ) document.addEventListener( "DOMContentLoaded" , () => Undo.initButtons() );
+else Undo.initButtons();

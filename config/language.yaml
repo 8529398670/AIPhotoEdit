@@ -14,7 +14,6 @@
 
 app:
   title: "AIPhotoEdit"
-  tagline: "Sign in with a login link."
 
 # The sidebar, one entry per signed-in screen. menu labels the header's
 # button that opens/collapses it.
@@ -136,6 +135,11 @@ undo:
   conflict: "It was changed somewhere else in the meantime, so it was left as it is."
   button: "Undo"
   redo_button: "Redo"
+  # The top bar's buttons, named after the step they would take.
+  button_with: "Undo {label}"
+  redo_with: "Redo {label}"
+  # Ctrl+Z or the button while an AI edit runs on the photo showing.
+  wait_ai: "Wait for the AI edit to finish first."
   theme: "theme change"
   theme_new: "new theme"
   theme_copy: "theme duplicated"
@@ -733,6 +737,8 @@ photo:
 edit:
   newest_model: "{model} (newest)"
   heading: "Edit with AI"
+  # Over the photo while an edit runs; the photo can't be changed until it ends.
+  busy_overlay: "AI edit running…"
   provider_label: "Service"
   model_label: "Model"
   # Under the pickers: where the photo goes, whose key pays, what is left.

@@ -792,8 +792,38 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .photo-tile { overflow: hidden; transition: box-shadow 0.15s ease-in-out; }
 .photo-tile:hover, .photo-tile:focus-visible { box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12); }
 .photo-tile-img { aspect-ratio: 4 / 3; object-fit: cover; background: var(--bs-tertiary-bg); }
-.photo-stage { display: flex; justify-content: center; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); }
-.photo-view-img { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; }
+.photo-stage { position: relative; display: flex; justify-content: center; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); }
+/* The photo takes the height the page leaves it: bar, card padding, caption, buttons. */
+.photo-view-img { display: block; max-width: 100%; max-height: calc(100vh - var(--app-navbar-height) - 12rem); object-fit: contain; }
+@supports (height: 100dvh) {
+  .photo-view-img { max-height: calc(100dvh - var(--app-navbar-height) - 12rem); }
+}
+/* Crop, rotate, resize takes the whole width; the AI card steps aside. */
+#photo-body.adjusting > #photo-main { flex: 0 0 100%; max-width: 100%; }
+#photo-body.adjusting > #photo-side { display: none; }
+@media (min-width: 992px) {
+  #photo-side > .card { position: sticky; top: calc(var(--app-navbar-height) + 1rem); }
+}
+/* The history tree, in its dropdown under the photo. */
+.photo-history-menu { width: min(24rem, calc(100vw - 2rem)); max-height: 70vh; overflow-y: auto; }
+/* An AI edit running: the photo is dimmed under a spinner and nothing that
+   would change the photo can be pressed (PhotoEdit.paintBusy). */
+.photo-busy {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  border-radius: var(--bs-border-radius); background: rgba(0, 0, 0, 0.45); color: #fff; font-weight: 600; text-align: center; padding: 1rem;
+}
+.photo-busy[hidden] { display: none; }
+.ai-busy #photo-ai-form, .ai-busy #photo-results, .ai-busy #photo-tree { opacity: 0.55; pointer-events: none; }
+/* The photo's title and the way back, in the top bar (photo.js). */
+.nav-photo { flex: 0 1 auto; }
+@media (max-width: 767.98px) {
+  /* On a phone the photo's title needs the bar more than the app's name does. */
+  .app-navbar:has(#nav-photo:not([hidden])) .navbar-brand { display: none; }
+  .nav-photo { flex: 1 1 0; }
+}
+.nav-photo-title { font-size: 1.125rem; font-weight: 600; color: var(--app-bar-text); }
+.nav-photo-title .inline-edit { max-width: 100%; white-space: nowrap; }
+.nav-photo-title .inline-edit-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .photo-adjust-stage { height: 60vh; min-height: 18rem; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); overflow: hidden; }
 .photo-adjust-img { display: block; max-width: 100%; }
 .version-tree, .version-children { display: flex; flex-direction: column; gap: 0.25rem; }

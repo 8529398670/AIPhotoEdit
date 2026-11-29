@@ -23,6 +23,8 @@ const Photo = {
     PhotoAdjust.init();
     PhotoEdit.init( me );
     window.addEventListener( "nav" , ( event ) => {
+      // The way back and the title sit in the top bar on this screen only.
+      Dom.show( Dom.get( "nav-photo" ) , event.detail.screen === "photo" );
       if ( event.detail.screen === "photo" ) this.open( Nav.param );
       else PhotoAdjust.close();
     } );
@@ -68,6 +70,7 @@ const Photo = {
     this.selected = known( select ) ? select : photo.current;
     this.paintTitle();
     Dom.swap( Dom.get( "photo-tree" ) , this.tree() );
+    Dom.text( Dom.get( "photo-history-count" ) , String( photo.versions.length ) );
     this.paintSelected();
     Dom.show( Dom.get( "photo-missing" ) , false );
     Dom.show( Dom.get( "photo-body" ) , true );
@@ -168,7 +171,7 @@ const Photo = {
   // Picking a version is looking, not changing: no undo step. The photo
   // remembers it, so it opens there next time.
   select( id ) {
-    if ( !this.version( id ) || id === this.selected ) return;
+    if ( !this.version( id ) || id === this.selected || PhotoEdit.busy() ) return;
     this.selected = id;
     this.paintSelected();
     Api.setCurrentVersion( this.photo.id , id ).catch( () => {} );
@@ -277,6 +280,7 @@ const Photo = {
 
   // Crop, rotate, resize: a new version under the selected one.
   adjust() {
+    if ( PhotoEdit.busy() ) return;
     const photo = this.photo;
     const parent = this.version( this.selected );
     PhotoAdjust.open( photo , parent , async ( result ) => {
@@ -307,6 +311,7 @@ const Photo = {
 
   // The selected version and everything made from it, with undo.
   async deleteVersion() {
+    if ( PhotoEdit.busy() ) return;
     const photo = this.photo;
     const version = this.version( this.selected );
     if ( !version || version.parent === null ) return;
@@ -323,6 +328,7 @@ const Photo = {
   },
 
   async deletePhoto() {
+    if ( PhotoEdit.busy() ) return;
     const photo = this.photo;
     try {
       await Api.deletePhoto( photo.id );

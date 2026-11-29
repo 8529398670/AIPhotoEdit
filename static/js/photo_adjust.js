@@ -37,6 +37,8 @@ const PhotoAdjust = {
     this.flipX = 1;
     this.flipY = 1;
     Dom.show( Dom.get( "photo-view" ) , false );
+    // The editor takes the whole width; the AI card steps aside (style.css).
+    Dom.get( "photo-body" ).classList.add( "adjusting" );
     Dom.show( Dom.get( "photo-adjust" ) , true );
     Dom.show( Dom.get( "photo-adjust-progress" ) , false );
     this.markAspect( Dom.get( "photo-adjust" ).querySelector( "[data-aspect='free']" ) );
@@ -64,6 +66,8 @@ const PhotoAdjust = {
   close() {
     if ( this.cropper ) this.cropper.destroy();
     this.cropper = null;
+    const body = Dom.get( "photo-body" );
+    if ( body ) body.classList.remove( "adjusting" );
     const editor = Dom.get( "photo-adjust" );
     if ( !editor || editor.hidden ) return;
     Dom.show( editor , false );
