@@ -1,9 +1,8 @@
 // The Models card on the Shared AI keys screen (/admin/ai), owner only: which
-// models each AI service offers in everyone's picker. Services rename and
-// replace their models every few months, so each one's list can be refreshed
-// from the service, new ones added, tried with a Test (one real edit of a
-// small picture), and old ones switched off. A weekly job refreshes too; it
-// never adds anything by itself.
+// models each AI service offers in everyone's picker. It looks after itself
+// (app/models/ai_models.py: a daily check takes on the newest models that
+// pass a test edit and switches off retired ones); this card shows that, runs
+// the check now, and lets the owner make exceptions that stick.
 //
 // Names and descriptions come from the services, so they go through
 // textContent (Dom.el).
@@ -112,8 +111,11 @@ const AiModels = {
 
   // The models here: on ones in everyone's picker, off ones kept for later.
   table( service ) {
+    // The server lists them newest first: the first one on is the default.
+    const firstOn = service.models.find( ( model ) => model.on );
     const rows = service.models.map( ( model ) => {
       const flags = [
+        model === firstOn ? Dom.badge( this.text( "newest" ) , "success" ) : null,
         model.builtin ? null : Dom.badge( this.text( "added" ) , "info" ),
         model.retires ? Dom.badge( this.text( "retires" , { date: model.retires } ) , "warning" ) : null,
         model.listed === false ? Dom.badge( this.text( "unlisted" ) , "warning" ) : null,
@@ -256,8 +258,8 @@ const AiModels = {
       await this.load();
       return;
     }
-    const now = this.view.services.find( ( each ) => each.provider === service.provider );
-    Dom.toast( this.text( "refreshed" , { count: now ? now.new.length : 0 } ) , "ok" );
+    const changes = this.view.changes || [];
+    Dom.toast( changes.length ? changes.join( "; " ) : this.text( "refreshed" ) , "ok" );
   },
 
   async add( service , modelId , input ) {

@@ -399,6 +399,7 @@ class ServiceModels(Reply):
 class OwnerModels(Reply):
     api_name: ClassVar[str] = "AiOwnerModels"
     services: list[ServiceModels]
+    changes: Annotated[list[str], Meta(description="What a refresh just changed, a line each: models taken on or switched off.")] = []
 
 
 def _service_models(request: Request, provider) -> ServiceModels:  # noqa: ANN001
@@ -413,7 +414,7 @@ def _service_models(request: Request, provider) -> ServiceModels:  # noqa: ANN00
         rows.append(OwnedModel(
             id=model.id, label=model.label, description=model.description, max_images=model.max_images,
             on=model.id not in state.off, builtin=builtin,
-            listed=None if state.refreshed_at is None else model.id in found,
+            listed=None if state.refreshed_at is None or not provider.complete_list else model.id in found,
             retires=found[model.id].retires if model.id in found else "",
             test=None if test is None else AiTest(ok=test.ok, note=test.note, at=to_iso(test.at)),
         ))
@@ -426,15 +427,15 @@ def _service_models(request: Request, provider) -> ServiceModels:  # noqa: ANN00
     )
 
 
-def models_view(request: Request) -> OwnerModels:
-    return OwnerModels(services=[_service_models(request, provider) for provider in PROVIDERS if offered(provider)])
+def models_view(request: Request, changes: list[str] | None = None) -> OwnerModels:
+    return OwnerModels(services=[_service_models(request, provider) for provider in PROVIDERS if offered(provider)], changes=changes or [])
 
 
 @route(
     "GET /api/owner/ai/models", summary="Models each AI service offers here",
     tag="AI services", role=OWNER,
-    description="For each service: the models in everyone's picker (and the ones switched off), and what the "
-    "service's own list had at the last refresh that is not here yet.",
+    description="For each service: its models newest first (the first one on is everyone's default), and what "
+    "the service's own list had at the last refresh that is not here.",
 )
 def get_models(request: Request) -> OwnerModels:
     return models_view(request)
@@ -468,12 +469,14 @@ async def _refuse_model_errors(call, *args):  # noqa: ANN001, ANN002, ANN202
     "POST /api/owner/ai/models/{provider}/refresh", summary="Refresh a service's model list",
     tag="AI services", role=OWNER,
     description="Asks the service, through the shared key (or the owner's own), which image models it offers "
-    "now. Adds nothing by itself: new ones are listed for the owner to add. A weekly job does the same.",
+    "now, then keeps the picker on the newest: the newest editors it lists are each tried with one real edit of "
+    "a small picture and taken on if they send one back, and models it has retired are switched off. A daily job "
+    "does the same. Can take a minute when there are new models to try.",
 )
 async def refresh_models(request: Request, body: ModelProvider) -> OwnerModels:
     provider = BY_ID[body.provider]
-    await _refuse_model_errors(ai_models.refresh, get_store(request), get_config(request).secret_key, provider, actor_from(request).user.id)
-    return models_view(request)
+    changes = await _refuse_model_errors(ai_models.refresh, get_store(request), get_config(request).secret_key, provider, actor_from(request).user.id)
+    return models_view(request, changes)
 
 
 @route(
@@ -499,8 +502,9 @@ async def add_model(request: Request, body: ModelPick) -> OwnerModels:
 @route(
     "POST /api/owner/ai/models/{provider}/switch", summary="Switch a model on or off",
     tag="AI services", role=OWNER,
-    description="Off takes it out of everyone's picker (an edit already queued on it fails); on puts it back. "
-    "At least one model stays on.",
+    description="The owner's own choice, which the daily refresh leaves alone: off takes it out of everyone's "
+    "picker (an edit already queued on it runs on the newest instead), on keeps it in even once it is old. At "
+    "least one model stays on.",
 )
 def switch_model(request: Request, body: ModelSwitch) -> OwnerModels:
     try:

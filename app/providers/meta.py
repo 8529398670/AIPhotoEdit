@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 
 from app.providers import http
-from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, get_json, image_from, short, status_error
+from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, epoch, get_json, image_from, short, status_error
 from app.providers.replicate import fetch_result
 
 BASE = "https://api.meta.ai/v1"
@@ -42,7 +42,8 @@ class Meta(Provider):
             name = str(model.get("id") or model.get("name") or "")
             if "image" not in name.lower():
                 continue
-            found.append(Found(name, str(model.get("display_name") or name), short(model.get("description", "")), date_part(model.get("shutdown_date") or model.get("deprecation_date"))))
+            rank = epoch(model.get("created") or model.get("created_at") or 0) or float(len(found))
+            found.append(Found(name, str(model.get("display_name") or name), short(model.get("description", "")), date_part(model.get("shutdown_date") or model.get("deprecation_date")), False, rank))
         return found
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:

@@ -50,8 +50,8 @@ class OpenAI(Provider):
             name = str(model.get("id", ""))
             if "image" not in name or name.startswith(("dall-e", "tts", "whisper")) or re.search(r"-\d{4}-\d{2}-\d{2}$", name):
                 continue
-            found.append(Found(name, _pretty(name), "", date_part(model.get("shutdown_date"))))
-        return sorted(found, key=lambda each: each.id, reverse=True)
+            found.append(Found(name, _pretty(name), "", date_part(model.get("shutdown_date")), False, float(model.get("created") or 0)))
+        return sorted(found, key=lambda each: -each.rank)
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         files = [("image[]", f"image{index}.{EXTENSIONS.get(image.type, 'png')}", image.type, image.data) for index, image in enumerate(images)]

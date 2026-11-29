@@ -75,10 +75,14 @@ const PhotoEdit = {
     }
   },
 
+  // The model is remembered with what was newest then, so a newer one
+  // arriving becomes the choice again (the server lists newest first).
   remember() {
+    const service = this.service();
     window.localStorage.setItem( this.storageKey , JSON.stringify( {
       provider: Dom.get( "photo-ai-provider" ).value,
       model: Dom.get( "photo-ai-model" ).value,
+      newest: service && service.models.length ? service.models[ 0 ].id : "",
       count: Dom.get( "photo-ai-count" ).value,
     } ) );
   },
@@ -125,9 +129,16 @@ const PhotoEdit = {
     const select = Dom.get( "photo-ai-model" );
     const service = this.service();
     const models = service ? service.models : [];
-    const previous = select.value || this.chosen().model;
-    Dom.swap( select , ...models.map( ( model ) => Dom.el( "option" , { attrs: { value: model.id } , text: model.label } ) ) );
-    if ( models.some( ( model ) => model.id === previous ) ) select.value = previous;
+    // The newest is first and is the default; a person's own pick stays
+    // only until a newer model arrives.
+    const saved = this.chosen();
+    const stillNewest = models.length && saved.newest === models[ 0 ].id;
+    const previous = select.value || ( stillNewest ? saved.model : "" );
+    Dom.swap( select , ...models.map( ( model , index ) => Dom.el( "option" , {
+      attrs: { value: model.id },
+      text: index === 0 && models.length > 1 ? I18n.get( "edit.newest_model" ).replace( "{model}" , () => model.label ) : model.label,
+    } ) ) );
+    select.value = models.some( ( model ) => model.id === previous ) ? previous : ( models.length ? models[ 0 ].id : "" );
     this.paintService();
   },
 

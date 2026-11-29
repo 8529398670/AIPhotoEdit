@@ -70,6 +70,9 @@ class Found:
     # In the service's list but unlikely to be an editor (an upscaler, say):
     # not shown as new, but its being there means a model is not gone.
     hidden: bool = False
+    # How new it is, to sort by: higher is newer. A release time where the
+    # service gives one, else its place in the service's list.
+    rank: float = 0
 
 
 @dataclass
@@ -105,8 +108,23 @@ class Provider:
         every model the same way; Replicate and fal look up its inputs."""
         return Model(found.id, found.label or found.id, max_images=self.new_max_images, description=found.description)
 
+    # Whether discover() lists everything the service runs, so a model
+    # missing from it is gone. Replicate's is one collection, so it is not.
+    complete_list: bool = True
+
     # How many photos a model found by a refresh is offered with.
     new_max_images: int = 1
+
+    # Names a model taken on by itself must not have: cheap cut-downs and
+    # previews stay something the owner adds by hand.
+    not_by_itself: tuple[str, ...] = ("preview", "lite", "mini", "latest")
+
+    def auto_pick(self, found: list[Found], limit: int) -> list[Found]:
+        """The newest models worth trying by themselves, newest first: the
+        server keeps each service on its latest models without anyone
+        knowing their names (app/models/ai_models.py tests each first)."""
+        fit = [each for each in found if not each.hidden and not any(word in each.id.lower() for word in self.not_by_itself)]
+        return sorted(fit, key=lambda each: -each.rank)[:limit]
 
     def edit(self, key: str, model: Model, prompt: str, images: list[Image]) -> Image:
         """One new image. Several results are several calls (run.py), which
@@ -196,3 +214,14 @@ def image_input(schema: dict) -> tuple[str, bool, int]:
     if best is None:
         return "", False, 0
     return best[1], best[2], best[3] or (4 if best[2] else 1)
+
+
+def epoch(value: object) -> float:
+    """Seconds since 1970 from epoch seconds or an ISO time, or 0."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0

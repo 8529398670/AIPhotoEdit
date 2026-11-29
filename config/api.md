@@ -4087,7 +4087,7 @@ Undo for removing the shared key, within a few minutes of it.
 
 Models each AI service offers here
 
-For each service: the models in everyone's picker (and the ones switched off), and what the service's own list had at the last refresh that is not here yet.
+For each service: its models newest first (the first one on is everyone's default), and what the service's own list had at the last refresh that is not here.
 
 |  |  |
 |---|---|
@@ -4130,7 +4130,7 @@ Adds a model to everyone's picker: one the last refresh found, or any id typed b
 
 Refresh a service's model list
 
-Asks the service, through the shared key (or the owner's own), which image models it offers now. Adds nothing by itself: new ones are listed for the owner to add. A weekly job does the same.
+Asks the service, through the shared key (or the owner's own), which image models it offers now, then keeps the picker on the newest: the newest editors it lists are each tried with one real edit of a small picture and taken on if they send one back, and models it has retired are switched off. A daily job does the same. Can take a minute when there are new models to try.
 
 |  |  |
 |---|---|
@@ -4157,7 +4157,7 @@ Asks the service, through the shared key (or the owner's own), which image model
 
 Switch a model on or off
 
-Off takes it out of everyone's picker (an edit already queued on it fails); on puts it back. At least one model stays on.
+The owner's own choice, which the daily refresh leaves alone: off takes it out of everyone's picker (an edit already queued on it runs on the newest instead), on keeps it in even once it is old. At least one model stays on.
 
 |  |  |
 |---|---|
@@ -5024,6 +5024,7 @@ The shapes the routes above refer to by name.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `changes` | array of string | no |  | What a refresh just changed, a line each: models taken on or switched off. |
 | `services` | array of [`AiServiceModels`](#aiservicemodels) | yes |  |  |
 
 ### AiPersonAllowance

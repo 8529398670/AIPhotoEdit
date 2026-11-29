@@ -8,7 +8,7 @@ import base64
 from urllib.parse import quote
 
 from app.providers import http
-from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, get_json, image_from, image_input, short, status_error
+from app.providers.base import FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, date_part, epoch, get_json, image_from, image_input, short, status_error
 from app.providers.replicate import fetch_result
 
 BASE = "https://fal.run"
@@ -55,11 +55,21 @@ class Fal(Provider):
                     continue
                 meta = model.get("metadata") or {}
                 hidden = "edit" not in endpoint or "lora" in endpoint
-                found.append(Found(endpoint, str(meta.get("display_name") or endpoint), "" if hidden else short(meta.get("description", "")), date_part(model.get("retires_at")), hidden))
+                found.append(Found(endpoint, str(meta.get("display_name") or endpoint), "" if hidden else short(meta.get("description", "")), date_part(model.get("retires_at")), hidden, epoch(meta.get("date") or 0)))
             cursor = str(data.get("next_cursor") or "")
             if not data.get("has_more") or not cursor:
                 break
         return found
+
+    # Tools for one job (restoring, relighting, trying clothes on), not
+    # general editors.
+    not_by_itself = Provider.not_by_itself + ("restoration", "removal", "reframe", "relight", "try-on", "expand", "angles", "inpaint", "background", "character", "/base/", "turbo", "flash", "klein")
+    # fal lists hundreds; only the most used are candidates, newest first.
+    POPULAR = 15
+
+    def auto_pick(self, found: list[Found], limit: int) -> list[Found]:
+        popular = [each for each in found if not each.hidden][: self.POPULAR]
+        return super().auto_pick(popular, limit)
 
     def describe(self, key: str, found: Found) -> Model:
         """Where this endpoint takes its photo, from its OpenAPI schema."""

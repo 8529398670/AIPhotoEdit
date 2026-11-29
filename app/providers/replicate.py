@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 
 from app.providers import http
-from app.providers.base import FAIL_FAILED, FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, get_json, image_from, image_input, short, status_error
+from app.providers.base import FAIL_FAILED, FAIL_REFUSED, Found, Image, Model, Provider, ProviderError, epoch, get_json, image_from, image_input, short, status_error
 
 BASE = "https://api.replicate.com/v1"
 SERVICE = "Replicate"
@@ -53,9 +53,17 @@ class Replicate(Provider):
         data = get_json(f"{BASE}/collections/image-editing", self._auth(key), SERVICE, _detail)
         models = sorted(data.get("models") or [], key=lambda each: -int(each.get("run_count") or 0))
         return [
-            Found(f"{model['owner']}/{model['name']}", f"{model['owner']}/{model['name']}", short(model.get("description", "")))
+            Found(f"{model['owner']}/{model['name']}", f"{model['owner']}/{model['name']}", short(model.get("description", "")), "", False,
+                  epoch((model.get("latest_version") or {}).get("created_at") or model.get("created_at") or 0))
             for model in models if model.get("owner") and model.get("name")
         ]
+
+    complete_list = False
+    # Its collection is sorted by runs above; only the most run are candidates.
+    POPULAR = 15
+
+    def auto_pick(self, found: list[Found], limit: int) -> list[Found]:
+        return super().auto_pick(found[: self.POPULAR], limit)
 
     def describe(self, key: str, found: Found) -> Model:
         """Where this model takes its photo, from its input schema."""

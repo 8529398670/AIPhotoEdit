@@ -116,5 +116,5 @@ def register(registry: Registry, store: db.Store, settings: config_live.Holder, 
     registry.register("files", HOUR_SECONDS, lambda: sweep_files(store, settings))
     registry.register("photos", HOUR_SECONDS, lambda: sweep_photos(store))
     registry.register("ai", HOUR_SECONDS, lambda: sweep_ai(store))
-    # Looks for new AI models; adds none (the owner does, on /admin/ai).
-    registry.register("ai-models", ai_models.WEEK_SECONDS, lambda: ai_models.refresh_all(store, settings.get().secret_key))
+    # Keeps each AI service on its newest models (see ai_models).
+    registry.register("ai-models", ai_models.DAY_SECONDS, lambda: ai_models.refresh_all(store, settings.get().secret_key))
