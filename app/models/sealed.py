@@ -9,6 +9,7 @@ from typing import Callable
 
 from app.core import encryption
 from app.core.db import Record
+from app.core.db import BUCKET_AI_KEYS
 from app.core.db import BUCKET_FILES
 from app.core.db import BUCKET_USERS
 from app.core.db import BUCKET_WEBHOOKS
@@ -20,6 +21,7 @@ SEALED_FIELDS: dict[str, dict[str, str]] = {
     BUCKET_USERS: {"totp_secret": encryption.PURPOSE_TOTP, "totp_pending": encryption.PURPOSE_TOTP},
     BUCKET_WEBHOOKS: {"secret": encryption.PURPOSE_WEBHOOKS},
     BUCKET_FILES: {"key": encryption.PURPOSE_FILES},
+    BUCKET_AI_KEYS: {"secret": encryption.PURPOSE_AI_KEYS},
 }
 
 

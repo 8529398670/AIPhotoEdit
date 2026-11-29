@@ -75,9 +75,20 @@ Decided in the interview on 2026-11-29.
    (Cropper.js), each saved as a new version. Code: `app/models/photos.py`,
    `app/routes/photos.py`, `static/js/photo*.js`. Known gap: HEIC photos only
    open in Safari; other browsers ask for a JPEG.
-2. **Providers and keys:** a provider adapter interface; server keys and personal
-   keys; the owner's per-user monthly allowance; a Gemini adapter first, then
-   OpenAI, Replicate/fal and PhotoCraft.
+2. **Providers and keys** (done 2026-11-29): adapters for Gemini, OpenAI,
+   Replicate, fal and PhotoCraft (`app/providers/`, one module each, a model
+   is one line); shared keys (owner) and personal keys, checked with the
+   service when added, sealed with their own subkey, never shown back (last
+   four only); a monthly allowance per person on the shared keys (default 20,
+   0 = none, owner unlimited, one result = one edit, failed results handed
+   back); the **AI services** screen (`/ai`) and the owner's **Shared AI keys**
+   screen (`/admin/ai`). `app/providers/run.py` is the one call step 3's
+   edits make. Key routes are browser-session only; `ai_services` is the one
+   MCP tool. PhotoCraft offers Auto tone/color/contrast, Sharpen, Black and
+   white and a rough Remove background (it left the white wall in on the test
+   photo, so step 4 still wants AI background removal). Not yet proven with a
+   real key: the adapters are checked against each vendor's documented replies
+   and its real "bad key" answer.
 3. **Prompt editing:** prompt box + provider picker, edits run as background jobs
    with live progress, "more like this" up to 4, presets.
 4. **Insert a person:** a second-photo input, AI insert, cutout + drag-to-place +

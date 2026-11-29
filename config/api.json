@@ -156,6 +156,283 @@
         ],
         "type": "object"
       },
+      "AiAllowance": {
+        "properties": {
+          "left": {
+            "description": "null for no limit.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "AI edits a month on the shared keys; null for no limit.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "month": {
+            "description": "The calendar month counted, YYYY-MM (UTC).",
+            "type": "string"
+          },
+          "used": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "left",
+          "limit",
+          "month",
+          "used"
+        ],
+        "type": "object"
+      },
+      "AiKey": {
+        "properties": {
+          "checked": {
+            "description": "Whether the service has accepted it yet.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hint": {
+            "description": "The key's last four characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checked",
+          "created_at",
+          "hint"
+        ],
+        "type": "object"
+      },
+      "AiModel": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_images": {
+            "description": "How many photos one edit takes: the photo, then any to add.",
+            "type": "integer"
+          },
+          "prompt": {
+            "description": "Whether it uses the prompt. PhotoCraft's fixes do not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "description",
+          "id",
+          "label",
+          "max_images",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "AiOwner": {
+        "properties": {
+          "default_monthly": {
+            "description": "What anyone without their own number gets a month.",
+            "type": "integer"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/AiSharedKey"
+            },
+            "type": "array"
+          },
+          "month": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AiPersonAllowance"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "default_monthly",
+          "keys",
+          "month",
+          "people"
+        ],
+        "type": "object"
+      },
+      "AiPersonAllowance": {
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "limit": {
+            "description": "What applies this month; null for no limit (the owner).",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "monthly": {
+            "description": "The owner's choice for this person; null means the default.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "own_keys": {
+            "description": "Services this person has their own key for.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          },
+          "used": {
+            "description": "Edits on the shared keys this month.",
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "disabled",
+          "display_name",
+          "limit",
+          "monthly",
+          "own_keys",
+          "role",
+          "used",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "AiService": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key_url": {
+            "description": "Where to get a key; empty when none is needed.",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AiModel"
+            },
+            "type": "array"
+          },
+          "needs_key": {
+            "type": "boolean"
+          },
+          "own_key": {
+            "description": "Your own key for it, if you added one.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sends_to": {
+            "description": "Who receives the photo, to show beside the picker.",
+            "type": "string"
+          },
+          "shared_key": {
+            "description": "Whether the owner has added a key everyone may use.",
+            "type": "boolean"
+          },
+          "uses": {
+            "description": "Whose key your edits would use: yours, the shared one (counted), none needed, or \"\" for not set up.",
+            "enum": [
+              "own",
+              "server",
+              "none",
+              ""
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key_url",
+          "label",
+          "models",
+          "needs_key",
+          "own_key",
+          "sends_to",
+          "shared_key",
+          "uses"
+        ],
+        "type": "object"
+      },
+      "AiSharedKey": {
+        "properties": {
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key_url": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "key_url",
+          "label",
+          "provider"
+        ],
+        "type": "object"
+      },
+      "AiStatus": {
+        "properties": {
+          "allowance": {
+            "$ref": "#/components/schemas/AiAllowance"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/AiService"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowance",
+          "services"
+        ],
+        "type": "object"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -7216,6 +7493,282 @@
       },
       "x-feature": "appearance"
     },
+    "/api/ai": {
+      "get": {
+        "description": "Every AI service an edit can use here, with its models; whose key your edits on each would use; and how many edits on the shared keys you have left this month.",
+        "operationId": "get_api_ai",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "AI services and your allowance",
+        "tags": [
+          "AI services"
+        ]
+      }
+    },
+    "/api/ai/keys/{provider}": {
+      "post": {
+        "description": "Checks the key with the service, then keeps it (encrypted). Your edits on that service use it from then on, in place of the shared key, and do not count against your allowance. Replaces any key you had for it.",
+        "operationId": "post_api_ai_keys_provider",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The key, as the service gave it.",
+                    "maxLength": 400,
+                    "minLength": 8,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add your own key for a service",
+        "tags": [
+          "AI services"
+        ]
+      }
+    },
+    "/api/ai/keys/{provider}/delete": {
+      "post": {
+        "description": "Your edits on that service go back to the shared key, if there is one. Can be undone for a few minutes with the restore route.",
+        "operationId": "post_api_ai_keys_provider_delete",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove your own key for a service",
+        "tags": [
+          "AI services"
+        ]
+      }
+    },
+    "/api/ai/keys/{provider}/restore": {
+      "post": {
+        "description": "Undo for removing your key, within a few minutes of it.",
+        "operationId": "post_api_ai_keys_provider_restore",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put back your removed key",
+        "tags": [
+          "AI services"
+        ]
+      }
+    },
     "/api/api.json": {
       "get": {
         "operationId": "get_api_api_json",
@@ -11543,6 +12096,435 @@
         ]
       }
     },
+    "/api/owner/ai": {
+      "get": {
+        "description": "The keys everyone may use, and each person's monthly allowance on them and use this month.",
+        "operationId": "get_api_owner_ai",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Shared AI keys and allowances",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/default": {
+      "post": {
+        "description": "What everyone without their own number gets on the shared keys each month.",
+        "operationId": "post_api_owner_ai_default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "monthly": {
+                    "description": "AI edits a month for anyone without their own number. 0 is none.",
+                    "maximum": 100000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "monthly"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set the default monthly allowance",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/keys/{provider}": {
+      "post": {
+        "description": "Checks the key with the service, then keeps it (encrypted) for everyone with an allowance. Replaces the one there was.",
+        "operationId": "post_api_owner_ai_keys_provider",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The key, as the service gave it.",
+                    "maxLength": 400,
+                    "minLength": 8,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add the shared key for a service",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/keys/{provider}/delete": {
+      "post": {
+        "description": "Nobody's edits use it from then on; their own keys still work. Can be undone for a few minutes.",
+        "operationId": "post_api_owner_ai_keys_provider_delete",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove the shared key for a service",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/keys/{provider}/restore": {
+      "post": {
+        "description": "Undo for removing the shared key, within a few minutes of it.",
+        "operationId": "post_api_owner_ai_keys_provider_restore",
+        "parameters": [
+          {
+            "description": "The service: gemini, openai, replicate or fal.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openai",
+                "replicate",
+                "fal"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put back the removed shared key",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/ai/people/{user_id}": {
+      "post": {
+        "description": "A number of its own for this account, or null to follow the default. The owner is never limited.",
+        "operationId": "post_api_owner_ai_people_user_id",
+        "parameters": [
+          {
+            "description": "The account, from GET /api/owner/ai.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "monthly": {
+                    "description": "AI edits a month on the shared keys; null for the default. 0 is none.",
+                    "maximum": 100000,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "monthly"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOwner"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set one person's monthly allowance",
+        "tags": [
+          "AI services"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/owner/jobs": {
       "get": {
         "operationId": "get_api_owner_jobs",
@@ -15262,6 +16244,9 @@
     },
     {
       "name": "Monitoring"
+    },
+    {
+      "name": "AI services"
     },
     {
       "name": "Photos"

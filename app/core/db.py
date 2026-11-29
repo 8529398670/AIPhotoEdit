@@ -54,6 +54,10 @@ BUCKET_FILES = "files"
 BUCKET_IP_NAMES = "ip_names"
 # Photos and their trees of versions; the images are files. See app/models/photos.py.
 BUCKET_PHOTOS = "photos"
+# AI provider keys (the server's and each person's), and each person's
+# monthly allowance and use of the server's keys (app/models/ai_keys.py).
+BUCKET_AI_KEYS = "ai_keys"
+BUCKET_AI_USAGE = "ai_usage"
 BUCKET_META = "meta"
 
 BUCKETS = (
@@ -69,6 +73,8 @@ BUCKETS = (
     BUCKET_FILES,
     BUCKET_IP_NAMES,
     BUCKET_PHOTOS,
+    BUCKET_AI_KEYS,
+    BUCKET_AI_USAGE,
     BUCKET_META,
 )
 

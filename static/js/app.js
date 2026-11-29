@@ -201,6 +201,7 @@ const App = {
     loading.push( Files.init( me ) );
     loading.push( Photos.init( me ) );
     Photo.init( me );
+    loading.push( AiServices.init( me ) );
     About.init( me );
 
     // A viewer looks and changes nothing: the server refuses every write with
@@ -225,6 +226,7 @@ const App = {
       loading.push( Logs.init( me ) );
       loading.push( Jobs.init( me ) );
       loading.push( Webhooks.init( me ) );
+      loading.push( AiShared.init( me ) );
       loading.push( Settings.init( me ) );
       const version = I18n.get( "nav.version" );
       if ( version !== "" ) {

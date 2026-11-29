@@ -264,6 +264,21 @@ const Api = {
   fileDownloadPath( id )       { return "/api/files/" + encodeURIComponent( id ) + "/download"; },
   anyFileDownloadPath( id )    { return "/api/admin/files/" + encodeURIComponent( id ) + "/download"; },
 
+  // AI services (ai_services.js) and the owner's shared keys (ai_shared.js).
+  // A key goes up once and never comes back; replies carry its last four.
+  aiKeyPath( provider )        { return "/api/ai/keys/" + encodeURIComponent( provider ); },
+  aiStatus()                   { return this.request( "/api/ai" ); },
+  setOwnAiKey( provider , key ) { return this.post( this.aiKeyPath( provider ) , { key: key } ); },
+  deleteOwnAiKey( provider )   { return this.post( this.aiKeyPath( provider ) + "/delete" ); },
+  restoreOwnAiKey( provider )  { return this.post( this.aiKeyPath( provider ) + "/restore" ); },
+  aiOwner()                    { return this.request( "/api/owner/ai" ); },
+  sharedAiKeyPath( provider )  { return "/api/owner/ai/keys/" + encodeURIComponent( provider ); },
+  setSharedAiKey( provider , key ) { return this.post( this.sharedAiKeyPath( provider ) , { key: key } ); },
+  deleteSharedAiKey( provider ) { return this.post( this.sharedAiKeyPath( provider ) + "/delete" ); },
+  restoreSharedAiKey( provider ) { return this.post( this.sharedAiKeyPath( provider ) + "/restore" ); },
+  setAiDefault( monthly )      { return this.post( "/api/owner/ai/default" , { monthly: monthly } ); },
+  setAiAllowance( userId , monthly ) { return this.post( "/api/owner/ai/people/" + encodeURIComponent( userId ) , { monthly: monthly } ); },
+
   // Photos (photos.js, photo.js). Their images are files uploaded with
   // purpose "photo", which a photo or a new version then takes by id.
   photoPath( id )              { return "/api/photos/" + encodeURIComponent( id ); },

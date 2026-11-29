@@ -60,6 +60,7 @@
       <div class="offcanvas-body">
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
           <a class="nav-link" href="/photos" data-nav="photos"><i class="bi bi-images" aria-hidden="true"></i><span data-i18n="nav.photos"></span></a>
+          <a class="nav-link" href="/ai" data-nav="ai"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.ai"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span><span id="view-only-badge" class="badge text-bg-secondary align-self-start mt-1" data-i18n="nav.view_only" hidden></span></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance"><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
@@ -75,6 +76,7 @@
             <a class="nav-link" href="/admin/logs" data-nav="logs"><i class="bi bi-journal-text" aria-hidden="true"></i><span data-i18n="nav.logs"></span></a>
             <a class="nav-link" href="/admin/jobs" data-nav="jobs"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.jobs"></span></a>
             <a class="nav-link" href="/admin/webhooks" data-nav="webhooks"><i class="bi bi-broadcast" aria-hidden="true"></i><span data-i18n="nav.webhooks"></span></a>
+            <a class="nav-link" href="/admin/ai" data-nav="ai-shared"><i class="bi bi-key" aria-hidden="true"></i><span data-i18n="nav.ai_shared"></span></a>
             <a class="nav-link" href="/admin/settings" data-nav="settings"><i class="bi bi-sliders" aria-hidden="true"></i><span data-i18n="nav.settings"></span></a>
           </div>
           <p id="sidebar-version" class="sidebar-version" hidden></p>
@@ -337,6 +339,67 @@
 
         <!-- Everything about you: who you are, how you sign in, and what can
              act as you. A feature's card stays hidden until its own JS shows it. -->
+        <!-- AI services, for everyone: which services an edit can use, whose key
+             it would use, your own keys, and what is left of your monthly
+             allowance on the shared ones. See ai_services.js. -->
+        <section class="view" data-view="ai" data-path="/ai" id="ai-panel" hidden>
+          <h2 class="view-title" data-i18n="ai.heading"></h2>
+          <p class="view-description" data-i18n="ai.description"></p>
+
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="ai.allowance_heading"></h3>
+              <p id="ai-allowance-text" class="mb-2"></p>
+              <div id="ai-allowance-meter" class="progress" role="progressbar" aria-labelledby="ai-allowance-text" aria-valuemin="0" hidden>
+                <div id="ai-allowance-bar" class="progress-bar"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="ai.services_heading"></h3>
+              <div class="table-responsive">
+                <table id="ai-services-table" class="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="ai.table_service"></th>
+                      <th scope="col" data-i18n="ai.table_sends_to"></th>
+                      <th scope="col" data-i18n="ai.table_uses"></th>
+                      <th scope="col" data-i18n="ai.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" data-write>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="ai.own_key_heading"></h3>
+              <p data-i18n="ai.own_key_help"></p>
+              <form id="ai-own-key-form" autocomplete="off">
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <label for="ai-own-provider" class="form-label" data-i18n="ai.service_label"></label>
+                    <select id="ai-own-provider" class="form-select"></select>
+                  </div>
+                  <div class="col-md-8">
+                    <label for="ai-own-key" class="form-label" data-i18n="ai.key_label"></label>
+                    <input id="ai-own-key" class="form-control" type="password" maxlength="400" required spellcheck="false"
+                           autocomplete="off" data-i18n-attr="placeholder:ai.key_placeholder" />
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="ai.save_key"></button>
+                  <a id="ai-own-key-url" class="small" target="_blank" rel="noopener noreferrer"></a>
+                </div>
+              </form>
+            </div>
+          </section>
+        </section>
+
         <section class="view" data-view="account" data-path="/account" id="account-panel">
           <h2 class="view-title" data-i18n="account.heading"></h2>
 
@@ -1312,6 +1375,77 @@
         </section>
 
         <!-- Owner only: config.yaml, one field per setting. See js/settings.js. -->
+        <!-- Shared AI keys, owner only: the keys everyone may use, and each
+             person's monthly allowance on them. See ai_shared.js. -->
+        <section class="view" data-view="ai-shared" data-path="/admin/ai" id="ai-shared-panel" hidden>
+          <h2 class="view-title" data-i18n="ai_shared.heading"></h2>
+          <p class="view-description" data-i18n="ai_shared.description"></p>
+
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="ai_shared.keys_heading"></h3>
+              <div class="table-responsive">
+                <table id="ai-shared-keys-table" class="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="ai.table_service"></th>
+                      <th scope="col" data-i18n="ai_shared.table_key"></th>
+                      <th scope="col" data-i18n="ai.table_actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <form id="ai-shared-key-form" class="mt-3" autocomplete="off">
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <label for="ai-shared-provider" class="form-label" data-i18n="ai.service_label"></label>
+                    <select id="ai-shared-provider" class="form-select"></select>
+                  </div>
+                  <div class="col-md-8">
+                    <label for="ai-shared-key" class="form-label" data-i18n="ai.key_label"></label>
+                    <input id="ai-shared-key" class="form-control" type="password" maxlength="400" required spellcheck="false"
+                           autocomplete="off" data-i18n-attr="placeholder:ai.key_placeholder" />
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                  <button type="submit" class="btn btn-primary" data-i18n="ai.save_key"></button>
+                  <a id="ai-shared-key-url" class="small" target="_blank" rel="noopener noreferrer"></a>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="ai_shared.allowance_heading"></h3>
+              <p data-i18n="ai_shared.allowance_help"></p>
+              <form id="ai-default-form" class="row g-2 align-items-end" autocomplete="off">
+                <div class="col-sm-6 col-lg-4">
+                  <label for="ai-default-monthly" class="form-label" data-i18n="ai_shared.default_label"></label>
+                  <input id="ai-default-monthly" class="form-control" type="number" min="0" max="100000" step="1" required />
+                </div>
+                <div class="col-auto">
+                  <button type="submit" class="btn btn-outline-primary" data-i18n="ai_shared.default_save"></button>
+                </div>
+              </form>
+              <div class="table-responsive mt-3">
+                <table id="ai-people-table" class="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="ai_shared.table_person"></th>
+                      <th scope="col" data-i18n="ai_shared.table_used"></th>
+                      <th scope="col" data-i18n="ai_shared.table_monthly"></th>
+                      <th scope="col" data-i18n="ai_shared.table_own_keys"></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
         <section class="view" data-view="settings" data-path="/admin/settings" id="settings-panel" hidden>
           <h2 class="view-title" data-i18n="settings.heading"></h2>
           <p class="view-description" data-i18n="settings.description"></p>
@@ -1445,6 +1579,8 @@
   <script src="/js/photos.js"></script>
   <script src="/js/photo_adjust.js"></script>
   <script src="/js/photo.js"></script>
+  <script src="/js/ai_services.js"></script>
+  <script src="/js/ai_shared.js"></script>
   <script src="/js/about.js"></script>
   <script src="/js/join.js"></script>
   <script src="/js/pin.js"></script>

@@ -1,0 +1,78 @@
+"""One AI edit, start to finish, minus the photo: pick the key, take the
+allowance, call the provider once per result, hand back what failed.
+
+This is blocking work (network, or the PhotoCraft process), so a route runs
+it off the event loop (helpers.run), and step 3's edit jobs call it from a
+worker. It knows nothing about photos or versions: images in, images out.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from app.core.db import Store
+from app.models import ai_keys
+from app.providers import BY_ID, offered
+from app.providers.base import FAIL_KEY, Image, ProviderError
+
+PROMPT_MAX = 2000
+RESULTS_MAX = 4
+
+
+class EditError(Exception):
+    """Why an edit could not start. The message is shown as it is."""
+
+
+@dataclass
+class Outcome:
+    images: list[Image]
+    # Where the key came from: own, server, or none (PhotoCraft).
+    source: str
+    # What went wrong with the results that did not come, one line each.
+    failures: list[str] = field(default_factory=list)
+    # Edits taken from the allowance, after giving back the failed ones.
+    counted: int = 0
+
+
+def check_request(provider_id: str, model_id: str, prompt: str, image_count: int, count: int) -> tuple:
+    """The provider and model, or EditError for a request that cannot run."""
+    provider = BY_ID.get(provider_id)
+    if provider is None or not offered(provider):
+        raise EditError("no such AI service here")
+    model = provider.model(model_id)
+    if model is None:
+        raise EditError(f"{provider.label} has no model called {model_id}")
+    prompt = prompt.strip()
+    if model.prompt and not 1 <= len(prompt) <= PROMPT_MAX:
+        raise EditError(f"say what you want, in at most {PROMPT_MAX} characters")
+    if not 1 <= image_count <= model.max_images:
+        raise EditError(f"{model.label} takes {'one photo' if model.max_images == 1 else f'1 to {model.max_images} photos'}")
+    if not 1 <= count <= RESULTS_MAX:
+        raise EditError(f"ask for 1 to {RESULTS_MAX} results")
+    return provider, model, prompt
+
+
+def edit(store: Store, secret_key: str, user_id: int, provider_id: str, model_id: str, prompt: str, images: list[Image], count: int = 1) -> Outcome:
+    """Raises EditError or an ai_keys.AiKeyError before anything is spent, and
+    ProviderError when not one result came back."""
+    provider, model, prompt = check_request(provider_id, model_id, prompt, len(images), count)
+    choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
+    month = ai_keys.reserve(store, user_id, count) if choice.source == ai_keys.SOURCE_SERVER else ""
+    key = ai_keys.open_key(choice.key, secret_key) if choice.key is not None else ""
+    made: list[Image] = []
+    failures: list[ProviderError] = []
+    try:
+        for _ in range(count):
+            try:
+                made.append(provider.edit(key, model, prompt, images))
+            except ProviderError as error:
+                failures.append(error)
+                if error.kind == FAIL_KEY:
+                    break  # the rest would fail the same way
+    finally:
+        if month:
+            ai_keys.give_back(store, user_id, month, count - len(made))
+    if made and choice.key is not None and not choice.key.checked:
+        ai_keys.mark_checked(store, choice.slot)
+    if not made:
+        raise failures[0]
+    return Outcome(made, choice.source, [str(error) for error in failures], len(made) if month else 0)

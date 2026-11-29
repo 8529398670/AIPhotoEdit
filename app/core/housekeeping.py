@@ -13,7 +13,7 @@ from app.core.jobs import Registry
 from app.models import credentials, login_tokens, sessions
 from app.models import api_keys
 from app.models import files
-from app.models import photos
+from app.models import ai_keys, photos
 from app.models import invite_links
 from app.models import sign_in
 from app.models import webhooks
@@ -98,6 +98,12 @@ def sweep_photos(store: db.Store) -> tuple[str, str]:
     return f"removed {removed} photos, {versions} versions, {unclaimed} unused images", ""
 
 
+def sweep_ai(store: db.Store) -> tuple[str, str]:
+    """Removed AI keys past their undo window, and old allowance counts; see
+    ai_keys.sweep_ai."""
+    return f"removed {ai_keys.sweep_ai(store)} records", ""
+
+
 def register(registry: Registry, store: db.Store, settings: config_live.Holder, logger: logs.Logger) -> None:
     registry.register("purge", HOUR_SECONDS, lambda: purge(store))
     if logger.enabled:
@@ -105,3 +111,4 @@ def register(registry: Registry, store: db.Store, settings: config_live.Holder, 
     registry.register("backup", HOUR_SECONDS, lambda: scheduled_backup(store, settings, logger))
     registry.register("files", HOUR_SECONDS, lambda: sweep_files(store, settings))
     registry.register("photos", HOUR_SECONDS, lambda: sweep_photos(store))
+    registry.register("ai", HOUR_SECONDS, lambda: sweep_ai(store))

@@ -17,6 +17,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Owner](#owner)
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
+- [AI services](#ai-services)
 - [Photos](#photos)
 - [Schemas](#schemas)
 
@@ -3843,6 +3844,266 @@ Prometheus metrics
 
 Text, as `text/plain`.
 
+## AI services
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/ai`](#get-apiai) | AI services and your allowance | browser session or API key, anyone signed in |
+| POST | [`/api/ai/keys/{provider}`](#post-apiaikeysprovider) | Add your own key for a service | browser session only, anyone signed in |
+| POST | [`/api/ai/keys/{provider}/delete`](#post-apiaikeysproviderdelete) | Remove your own key for a service | browser session only, anyone signed in |
+| POST | [`/api/ai/keys/{provider}/restore`](#post-apiaikeysproviderrestore) | Put back your removed key | browser session only, anyone signed in |
+| GET | [`/api/owner/ai`](#get-apiownerai) | Shared AI keys and allowances | browser session only, the owner |
+| POST | [`/api/owner/ai/default`](#post-apiowneraidefault) | Set the default monthly allowance | browser session only, the owner |
+| POST | [`/api/owner/ai/keys/{provider}`](#post-apiowneraikeysprovider) | Add the shared key for a service | browser session only, the owner |
+| POST | [`/api/owner/ai/keys/{provider}/delete`](#post-apiowneraikeysproviderdelete) | Remove the shared key for a service | browser session only, the owner |
+| POST | [`/api/owner/ai/keys/{provider}/restore`](#post-apiowneraikeysproviderrestore) | Put back the removed shared key | browser session only, the owner |
+| POST | [`/api/owner/ai/people/{user_id}`](#post-apiowneraipeopleuser_id) | Set one person's monthly allowance | browser session only, the owner |
+
+### GET /api/ai
+
+AI services and your allowance
+
+Every AI service an edit can use here, with its models; whose key your edits on each would use; and how many edits on the shared keys you have left this month.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`ai_services`](mcp.md#ai_services) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`AiStatus`](#aistatus).
+
+### POST /api/ai/keys/{provider}
+
+Add your own key for a service
+
+Checks the key with the service, then keeps it (encrypted). Your edits on that service use it from then on, in place of the shared key, and do not count against your allowance. Replaces any key you had for it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | 8 to 400 characters | The key, as the service gave it. |
+
+**Reply 200**: Success
+
+[`AiStatus`](#aistatus).
+
+### POST /api/ai/keys/{provider}/delete
+
+Remove your own key for a service
+
+Your edits on that service go back to the shared key, if there is one. Can be undone for a few minutes with the restore route.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`AiStatus`](#aistatus).
+
+### POST /api/ai/keys/{provider}/restore
+
+Put back your removed key
+
+Undo for removing your key, within a few minutes of it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`AiStatus`](#aistatus).
+
+### GET /api/owner/ai
+
+Shared AI keys and allowances
+
+The keys everyone may use, and each person's monthly allowance on them and use this month.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
+### POST /api/owner/ai/default
+
+Set the default monthly allowance
+
+What everyone without their own number gets on the shared keys each month.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `monthly` | integer | yes | 0 to 100000 | AI edits a month for anyone without their own number. 0 is none. |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
+### POST /api/owner/ai/keys/{provider}
+
+Add the shared key for a service
+
+Checks the key with the service, then keeps it (encrypted) for everyone with an allowance. Replaces the one there was.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | 8 to 400 characters | The key, as the service gave it. |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
+### POST /api/owner/ai/keys/{provider}/delete
+
+Remove the shared key for a service
+
+Nobody's edits use it from then on; their own keys still work. Can be undone for a few minutes.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
+### POST /api/owner/ai/keys/{provider}/restore
+
+Put back the removed shared key
+
+Undo for removing the shared key, within a few minutes of it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | path | string | yes | one of `gemini`, `openai`, `replicate`, `fal` | The service: gemini, openai, replicate or fal. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
+### POST /api/owner/ai/people/{user_id}
+
+Set one person's monthly allowance
+
+A number of its own for this account, or null to follow the default. The owner is never limited.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes |  | The account, from GET /api/owner/ai. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `monthly` | integer or null | yes | 0 to 100000 | AI edits a month on the shared keys; null for the default. 0 is none. |
+
+**Reply 200**: Success
+
+[`AiOwner`](#aiowner).
+
 ## Photos
 
 | Method | Path | Summary | Who may call |
@@ -4256,6 +4517,85 @@ The shapes the routes above refer to by name.
 | `revoked_at` | string (date-time) | no |  |  |
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
+
+### AiAllowance
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `left` | integer or null | yes |  | null for no limit. |
+| `limit` | integer or null | yes |  | AI edits a month on the shared keys; null for no limit. |
+| `month` | string | yes |  | The calendar month counted, YYYY-MM (UTC). |
+| `used` | integer | yes |  |  |
+
+### AiKey
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `checked` | boolean | yes |  | Whether the service has accepted it yet. |
+| `created_at` | string (date-time) | yes |  |  |
+| `hint` | string | yes |  | The key's last four characters. |
+
+### AiModel
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `description` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `max_images` | integer | yes |  | How many photos one edit takes: the photo, then any to add. |
+| `prompt` | boolean | yes |  | Whether it uses the prompt. PhotoCraft's fixes do not. |
+
+### AiOwner
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `default_monthly` | integer | yes |  | What anyone without their own number gets a month. |
+| `keys` | array of [`AiSharedKey`](#aisharedkey) | yes |  |  |
+| `month` | string | yes |  |  |
+| `people` | array of [`AiPersonAllowance`](#aipersonallowance) | yes |  |  |
+
+### AiPersonAllowance
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `disabled` | boolean | yes |  |  |
+| `display_name` | string | yes |  |  |
+| `limit` | integer or null | yes |  | What applies this month; null for no limit (the owner). |
+| `monthly` | integer or null | yes |  | The owner's choice for this person; null means the default. |
+| `own_keys` | array of string | yes |  | Services this person has their own key for. |
+| `role` | string | yes |  |  |
+| `used` | integer | yes |  | Edits on the shared keys this month. |
+| `user_id` | integer | yes |  |  |
+
+### AiService
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes |  |  |
+| `key_url` | string | yes |  | Where to get a key; empty when none is needed. |
+| `label` | string | yes |  |  |
+| `models` | array of [`AiModel`](#aimodel) | yes |  |  |
+| `needs_key` | boolean | yes |  |  |
+| `own_key` | [`AiKey`](#aikey) or null | yes |  | Your own key for it, if you added one. |
+| `sends_to` | string | yes |  | Who receives the photo, to show beside the picker. |
+| `shared_key` | boolean | yes |  | Whether the owner has added a key everyone may use. |
+| `uses` | string | yes | one of `own`, `server`, `none`, `` | Whose key your edits would use: yours, the shared one (counted), none needed, or "" for not set up. |
+
+### AiSharedKey
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | [`AiKey`](#aikey) or null | yes |  |  |
+| `key_url` | string | yes |  |  |
+| `label` | string | yes |  |  |
+| `provider` | string | yes |  |  |
+
+### AiStatus
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `allowance` | [`AiAllowance`](#aiallowance) | yes |  |  |
+| `services` | array of [`AiService`](#aiservice) | yes |  |  |
 
 ### BulkReply
 

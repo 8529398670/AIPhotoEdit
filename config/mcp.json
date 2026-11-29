@@ -1907,6 +1907,24 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "AI services and your allowance"
+      },
+      "description": "Every AI service an edit can use here, with its models; whose key your edits on each would use; and how many edits on the shared keys you have left this month.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "ai_services",
+      "route": "GET /api/ai",
+      "title": "AI services and your allowance"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,

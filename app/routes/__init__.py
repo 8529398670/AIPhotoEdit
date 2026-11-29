@@ -43,6 +43,7 @@ from app.core.security import RequireOwner
 from app.core.live_reload import Watcher
 from app.core.static_files import StaticServer
 from app.routes import (
+    ai,
     account,
     admin,
     api_docs_md,
@@ -157,6 +158,7 @@ class RequireLogs(Guard):
 MODULES = [
     account,
     admin,
+    ai,
     api_docs_md,
     api_keys,
     auth,

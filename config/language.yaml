@@ -34,6 +34,7 @@ nav:
   # everything and change nothing, and the controls that would are hidden.
   view_only: "View only"
   photos: "Photos"
+  ai: "AI services"
   appearance: "Appearance"
   shortcuts: "Shortcuts"
   files: "Files"
@@ -45,6 +46,7 @@ nav:
   logs: "Logs"
   jobs: "Jobs"
   webhooks: "Webhooks"
+  ai_shared: "Shared AI keys"
   settings: "Settings"
 
 # Short confirmations shown as a toast at the bottom of the screen.
@@ -121,6 +123,9 @@ fresh:
 # button keys drop the button and keep the toast.
 undo:
   undone: "Undone:"
+  ai_key_removed: "{service} key removed"
+  ai_allowance: "allowance for {name}"
+  ai_default: "default allowance"
   redone: "Redone:"
   nothing: ""
   failed: "That could not be undone."
@@ -900,6 +905,8 @@ jobs:
   job_backup: "Scheduled backup"
   job_webhooks: "Send webhooks"
   job_files: "Clear out deleted and abandoned files"
+  job_photos: "Clear out deleted photos and versions"
+  job_ai: "Clear out removed AI keys and old counts"
 
 # The Webhooks screen (owner only; static/js/webhooks.js). {name} is the
 # endpoint's name. Event names are shown as they are: they are what the
@@ -1066,3 +1073,57 @@ errors:
   invalid_settings: "That value is not allowed."
   unknown_setting: "There is no such setting."
   settings_hand_edit: "config.yaml is written in a way this screen cannot change. Edit the file by hand."
+
+# The AI services screen (static/js/ai_services.js), for everyone.
+ai:
+  heading: "AI services"
+  description: "The services that can edit your photos. Each one is a company your photo is sent to, except PhotoCraft, which runs on this server. Edits use your own key for a service if you add one; otherwise the shared key, if the owner added one, counted against your monthly allowance."
+  allowance_heading: "This month"
+  allowance_left: "{left} of {limit} AI edits left on the shared keys this month."
+  allowance_none: "You have no AI edits on the shared keys. Add your own key below, or ask the owner for some."
+  allowance_unlimited: "No limit for you: it's your bill. {used} AI edits on the shared keys this month."
+  services_heading: "Services"
+  table_service: "Service"
+  table_sends_to: "Your photo goes to"
+  table_uses: "Your edits use"
+  table_actions: "Actions"
+  uses_own: "Your key ••••{hint}"
+  uses_shared: "Shared key (counted)"
+  uses_none: "Free, nothing to set up"
+  uses_missing: "Not set up"
+  unchecked: "Not checked yet; the first edit will tell."
+  remove_key: "Remove my key"
+  own_key_heading: "Add your own key"
+  own_key_help: "Your own key is used in place of the shared one and doesn't count against your allowance; the service bills you. It is checked with the service, kept encrypted, and never shown again, only its last four characters."
+  service_label: "Service"
+  key_label: "Key"
+  key_placeholder: "Paste the key here"
+  save_key: "Check and save"
+  get_key: "Get a key from {service}"
+  key_saved: "{service} key checked and saved."
+  key_saved_unchecked: "{service} key saved. It couldn't be checked just now; the first edit will tell."
+
+# The Shared AI keys screen (static/js/ai_shared.js), owner only.
+ai_shared:
+  heading: "Shared AI keys"
+  description: "Keys everyone may use, and how many AI edits a month each person gets on them. Edits on someone's own key, and PhotoCraft edits, are not counted. Only you, the owner, can see this."
+  keys_heading: "Shared keys"
+  table_key: "Key"
+  key_set: "Set ••••{hint}"
+  key_missing: "None"
+  remove_key: "Remove"
+  allowance_heading: "Monthly allowance"
+  allowance_help: "Each result counts as one edit, so asking for four variations uses four. Counts start again on the 1st of each month (UTC). 0 means no edits on the shared keys."
+  default_label: "Everyone gets, each month"
+  default_save: "Save"
+  table_person: "Person"
+  table_used: "Used this month"
+  table_monthly: "Their allowance"
+  table_own_keys: "Own keys"
+  no_limit: "No limit (owner)"
+  default_placeholder: "Default ({count})"
+  monthly_label: "Monthly allowance for {name}"
+  used_of: "{used} of {limit}"
+  disabled: "Disabled"
+  bad_number: "A whole number, 0 or more, or blank for the default."
+  saved: "Saved."
