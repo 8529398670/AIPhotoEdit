@@ -135,9 +135,10 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
         source_version(request, each)
     box = None if body.box is None else msgspec.to_builtins(body.box)
     try:
-        provider, model, _ = ai_run.check_request(store, body.provider, body.model, body.prompt or "-", 1, body.count)
+        cutout = body.mode == edits.MODE_CUTOUT
+        provider, model, _ = ai_run.check_request(store, body.provider, body.model, body.prompt or "-", 1, body.count, cutout)
         full, guide = compose.plan(body.mode, body.prompt, box, len(body.inputs), model.max_images)
-        ai_run.check_request(store, body.provider, body.model, full, 1 + len(body.inputs) + guide, body.count)
+        ai_run.check_request(store, body.provider, body.model, full, 1 + len(body.inputs) + guide, body.count, cutout)
         prompt = body.prompt.strip()
         choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     except ai_run.EditError as error:

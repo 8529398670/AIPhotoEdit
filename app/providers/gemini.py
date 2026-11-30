@@ -106,4 +106,13 @@ PROVIDER = Gemini(
         Model("gemini-3-pro-image", "Gemini 3 Pro Image (best)", max_images=6, description="Slower, more careful, better with several people."),
         Model("gemini-2.5-flash-image", "Nano Banana (older)", max_images=3, description="The first Nano Banana: quick, keeps faces, lower resolution."),
     ],
+    # Gemini cannot answer with transparency, so it puts the person on flat
+    # green and the green is removed here.
+    cutout_models=[
+        Model("gemini-3.1-flash-image", "Cut out with Gemini", prompt=False, background="green", fixed_prompt=(
+            "Keep the person (or people) in this photo exactly as they are: the same face, hair, clothes, pose, "
+            "size and framing. Replace everything else, including the floor and any shadows, with one flat pure "
+            "green colour (#00FF00) with no texture, gradient or shadow. Do not add, redraw or restyle anything."
+        )),
+    ],
 )

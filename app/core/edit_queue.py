@@ -102,7 +102,9 @@ class EditQueue:
             edits.finish(self.store, job_id, [], "a photo it uses was deleted before the edit started", edits.KIND_PHOTO)
             return
         provider = BY_ID.get(job.provider)
-        model = ai_models.model_of(self.store, provider, job.model) if provider else None
+        cutout = job.mode == edits.MODE_CUTOUT
+        model = (provider.cutout_model(job.model) if cutout else None) if provider else None
+        model = model or (ai_models.model_of(self.store, provider, job.model) if provider else None)
         model = model or (provider.model(job.model) if provider else None)
         max_images = model.max_images if model else 1 + len(extra)
         prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images)
@@ -142,6 +144,7 @@ class EditQueue:
             outcome = run.edit(
                 self.store, cfg.secret_key, job.user_id, job.provider, job.model, prompt, sent, job.count,
                 on_start=on_start, on_result=on_result, stop=lambda: edits.stopping(self.store, job_id),
+                cutout=cutout,
             )
         except run.EditError as error:
             edits.finish(self.store, job_id, [], str(error), FAIL_FAILED)

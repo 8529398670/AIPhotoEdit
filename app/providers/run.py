@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from app.core.db import Store
-from app.models import ai_keys, ai_models
+from app.models import ai_keys, ai_models, compose
 from app.providers import BY_ID, PROVIDERS, offered
 from app.providers.base import FAIL_BILLING, FAIL_KEY, Image, Model, Provider, ProviderError
 
@@ -34,15 +34,20 @@ class Outcome:
     counted: int = 0
 
 
-def check_request(store: Store, provider_id: str, model_id: str, prompt: str, image_count: int, count: int) -> tuple:
-    """The provider and model, or EditError for a request that cannot run."""
+def check_request(store: Store, provider_id: str, model_id: str, prompt: str, image_count: int, count: int, cutout: bool = False) -> tuple:
+    """The provider and model, or EditError for a request that cannot run.
+    For a cutout, the provider's cutout model of that id wins over its edit
+    model of the same id (OpenAI and Gemini use one model for both)."""
     provider = BY_ID.get(provider_id)
     if provider is None or not offered(provider):
         raise EditError("no such AI service here")
-    model = ai_models.model_of(store, provider, model_id) or provider.cutout_model(model_id)
+    if cutout:
+        model = provider.cutout_model(model_id) or ai_models.model_of(store, provider, model_id)
+    else:
+        model = ai_models.model_of(store, provider, model_id) or provider.cutout_model(model_id)
     if model is None:
         raise EditError(f"{provider.label} has no model called {model_id}")
-    prompt = prompt.strip()
+    prompt = model.fixed_prompt or prompt.strip()
     if model.prompt and not 1 <= len(prompt) <= PROMPT_MAX:
         raise EditError(f"say what you want, in at most {PROMPT_MAX} characters")
     if not 1 <= image_count <= model.max_images:
@@ -52,8 +57,12 @@ def check_request(store: Store, provider_id: str, model_id: str, prompt: str, im
     return provider, model, prompt
 
 
-# Best first: the paid cutouts are far cleaner than PhotoCraft's rough one.
-CUTOUT_ORDER = ("fal", "replicate", "photocraft")
+# Best first: the one-job cutout tools are cleanest, then Gemini (green
+# keyed out here; keeps the face), then PhotoCraft's rough one. OpenAI is
+# not one: asked for a transparent cutout it drew a different person
+# (gpt-image-1.5, tried 2026-11-29). The page puts the service chosen in the
+# edit panel first.
+CUTOUT_ORDER = ("fal", "replicate", "gemini", "photocraft")
 
 
 def cutout_choices(store: Store, user_id: int) -> list[tuple[Provider, Model]]:
@@ -78,6 +87,7 @@ def edit(
     on_start: Callable[[str, str], None] | None = None,
     on_result: Callable[[Image], None] | None = None,
     stop: Callable[[], bool] | None = None,
+    cutout: bool = False,
 ) -> Outcome:
     """Raises EditError or an ai_keys.AiKeyError before anything is spent, and
     ProviderError when not one result came back.
@@ -86,7 +96,7 @@ def edit(
     (month is "" when nothing was), on_result(image) as each result arrives,
     and stop() asked before each result after the first, to end early. An
     exception from on_result ends the edit; that result still counts."""
-    provider, model, prompt = check_request(store, provider_id, model_id, prompt, len(images), count)
+    provider, model, prompt = check_request(store, provider_id, model_id, prompt, len(images), count, cutout)
     choice = ai_keys.choose(store, user_id, provider.id, provider.needs_key, provider.label)
     month = ai_keys.reserve(store, user_id, count) if choice.source == ai_keys.SOURCE_SERVER else ""
     made: list[Image] = []
@@ -100,6 +110,8 @@ def edit(
                 break
             try:
                 image = provider.edit(key, model, prompt, images)
+                if model.background == "green":
+                    image = compose.key_out(image)
             except ProviderError as error:
                 failures.append(error)
                 if error.kind in (FAIL_KEY, FAIL_BILLING):

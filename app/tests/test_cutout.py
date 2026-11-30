@@ -96,3 +96,38 @@ class OutputShapeTest(RoutesTestCase):
         with mock.patch.object(http, "post_json", return_value=reply({})):
             with self.assertRaises(ProviderError):
                 BY_ID["fal"].edit("k", model, "", [Image(b"p", "image/png")])
+
+    def test_openai_and_gemini_cut_out_with_their_own_words(self) -> None:
+        for provider, model in (("gemini", "gemini-3.1-flash-image"),):
+            with self.subTest(provider):
+                _, chosen, prompt = ai_run.check_request(self.store, provider, model, "", 1, 1, cutout=True)
+                self.assertTrue(chosen.background)
+                self.assertEqual(prompt, chosen.fixed_prompt)
+                # The same id as a plain edit is still the edit model, which needs words.
+                _, plain, _ = ai_run.check_request(self.store, provider, model, "warmer", 1, 1)
+                self.assertFalse(plain.background)
+
+    def test_gemini_joins_the_choices_and_openai_never_does(self) -> None:
+        with mock.patch.object(photocraft, "cli_path", return_value=None):
+            ai_keys.put_key(self.store, self.cfg.secret_key, ai_keys.server_slot("gemini"), "gemini", None, "test-key-12345", self.owner.id, True)
+            slot = ai_keys.user_slot(self.user.id, "openai")
+            ai_keys.put_key(self.store, self.cfg.secret_key, slot, "openai", self.user.id, "test-key-12345", self.owner.id, True)
+            self.assertEqual([p.id for p, _ in ai_run.cutout_choices(self.store, self.user.id)], ["gemini"])
+
+    def test_green_is_keyed_out_and_the_person_kept(self) -> None:
+        from app.models import compose
+        picture = Pil.new("RGB", (40, 40), (0, 255, 0))
+        picture.paste((200, 150, 120), (10, 5, 30, 35))  # a skin-coloured person
+        out = io.BytesIO()
+        picture.save(out, "PNG")
+        cut = Pil.open(io.BytesIO(compose.key_out(Image(out.getvalue(), "image/png")).data))
+        self.assertEqual((cut.mode, cut.size), ("RGBA", (20, 30)))  # cropped to the person
+        self.assertEqual(cut.getpixel((10, 15)), (200, 150, 120, 255))
+        with self.assertRaises(ProviderError):
+            compose.key_out(Image(rgba_png_green(), "image/png"))
+
+
+def rgba_png_green() -> bytes:
+    out = io.BytesIO()
+    Pil.new("RGB", (8, 8), (0, 255, 0)).save(out, "PNG")
+    return out.getvalue()

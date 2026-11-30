@@ -823,7 +823,7 @@ insert:
   # as a version of their photo.
   cutting: "Cutting them out with {service}… {seconds}s"
   cut_failed: "Couldn't cut them out: {error}"
-  no_cutout: "Nothing here can cut a person out yet. Ask the owner to add a fal or Replicate key."
+  no_cutout: "Nothing here can cut a person out yet. Add a Gemini key, or ask the owner for one."
   place_hint: "Drag them into place; drag the corner to resize."
   soft_edges: "Soft edges"
   saving: "Saving… {percent}%"

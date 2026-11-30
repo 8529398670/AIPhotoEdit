@@ -107,3 +107,47 @@ def plan(mode: str, words: str, box: dict | None, inputs: int, max_images: int) 
         guide = max_images >= 2
         return blend_prompt(words, box, guide), guide
     return words, False
+
+
+# How green a pixel must be, over its red and blue, to count as background:
+# at KEY_LOW or less it is the person, at KEY_HIGH or more it is gone, and in
+# between (hair, soft edges) it is see-through in step.
+KEY_LOW = 40
+KEY_HIGH = 110
+
+
+def key_out(result: Image) -> Image:
+    """A person on flat green (a Gemini cutout) as a PNG with the green made
+    transparent, the green spill taken off the edges, and cropped to the
+    person."""
+    from PIL import ImageChops, ImageFilter
+
+    from app.providers.base import ProviderError
+
+    try:
+        picture = Pil.open(io.BytesIO(result.data))
+        picture.load()
+    except OSError as error:
+        raise ProviderError(f"the cutout could not be read: {error}") from error
+    red, green, blue = picture.convert("RGB").split()
+    other = ImageChops.lighter(red, blue)
+    greenness = ImageChops.subtract(green, other)
+    span = KEY_HIGH - KEY_LOW
+    alpha = greenness.point(lambda value: 255 if value <= KEY_LOW else 0 if value >= KEY_HIGH else round(255 * (KEY_HIGH - value) / span))
+    # Near the edge, green light on hair and skin is pulled down to the
+    # other channels; inside the person colours stay as they were.
+    edge = alpha.filter(ImageFilter.MinFilter(5)).point(lambda value: 255 if value < 255 else 0)
+    green = Pil.composite(ImageChops.darker(green, other), green, edge)
+    out = Pil.merge("RGBA", (red, green, blue, alpha))
+    return _trimmed(out)
+
+
+def _trimmed(out: Pil.Image) -> Image:
+    from app.providers.base import ProviderError
+
+    bounds = out.getchannel("A").point(lambda value: 255 if value > 16 else 0).getbbox()
+    if bounds is None:
+        raise ProviderError("the cutout came back with nobody in it")
+    buffer = io.BytesIO()
+    out.crop(bounds).save(buffer, "PNG")
+    return Image(buffer.getvalue(), "image/png")

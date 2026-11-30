@@ -57,6 +57,11 @@ class Model:
     # Replicate: the version to run, for a model that is not one of its
     # official ones (those run by name).
     version: str = ""
+    # A cutout made by a general image model: the words it is always sent
+    # (in place of the person's), and how the background comes back.
+    # "green": flat green, removed here (app/models/compose.py key_out).
+    fixed_prompt: str = ""
+    background: str = ""
 
 
 @dataclass
@@ -89,7 +94,8 @@ class Provider:
     # One-job background-removal tools, kept apart from models because the
     # daily refresh deliberately skips one-job tools (not_by_itself). Each
     # returns an image with transparency, takes no prompt (prompt=False) and
-    # one photo (max_images=1).
+    # one photo (max_images=1). A general model listed here (Gemini)
+    # gets its words from fixed_prompt.
     cutout_models: list[Model] = field(default_factory=list)
 
     def model(self, model_id: str) -> Model | None:

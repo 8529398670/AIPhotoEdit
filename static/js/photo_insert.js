@@ -356,24 +356,31 @@ const PhotoInsert = {
     this.openPlacer( cutout );
   },
 
-  // Cuts the person out with the best service that can, as a new version of
-  // their own photo, and answers the person as that version (or null).
-  // A service whose key or account is stuck (fal with no balance, say) hands
-  // over to the next one rather than ending there.
+  // Cuts the person out as a new version of their own photo, and answers
+  // the person as that version (or null). The service chosen in the edit
+  // panel goes first, then the rest best first; any that fails (a stuck
+  // key, no balance, a refusal) hands over to the next, and if all fail
+  // each one's reason is shown, so a bad key is plain to see.
   async cutOut( person ) {
-    const choices = ( PhotoEdit.status && PhotoEdit.status.cutouts ) || [];
+    const chosen = Dom.get( "photo-ai-provider" ).value;
+    const choices = ( ( PhotoEdit.status && PhotoEdit.status.cutouts ) || [] ).slice()
+      .sort( ( a , b ) => ( b.provider === chosen ) - ( a.provider === chosen ) );
     if ( !choices.length ) {
       Dom.toast( I18n.get( "insert.no_cutout" ) , "error" );
       return null;
     }
-    for ( let index = 0 ; index < choices.length ; index++ ) {
-      const outcome = await this.cutWith( person , choices[ index ] , index === choices.length - 1 );
-      if ( outcome !== "next" ) return outcome;
+    const reasons = [];
+    for ( const choice of choices ) {
+      const outcome = await this.cutWith( person , choice );
+      if ( typeof outcome !== "string" ) return outcome;
+      reasons.push( ( choice.service_label || choice.provider ) + ": " + outcome );
     }
+    App.showError( I18n.get( "insert.cut_failed" ).replace( "{error}" , reasons.join( "; " ) ) );
     return null;
   },
 
-  async cutWith( person , choice , last ) {
+  // The cut-out person, null if the version vanished, or why it failed.
+  async cutWith( person , choice ) {
     const line = Dom.get( "photo-insert-where" );
     const began = Date.now();
     const say = () => Dom.text( line , I18n.get( "insert.cutting" )
@@ -392,16 +399,10 @@ const PhotoInsert = {
       }
     } catch ( error ) {
       this.paintOverlay();
-      if ( !last && error.status === 409 ) return "next";
-      App.showError( I18n.get( "insert.cut_failed" ).replace( "{error}" , error.message ) );
-      return null;
+      return error.message || String( error );
     }
     this.paintOverlay();
-    if ( !job.made.length && !last && [ "key" , "billing" , "busy" ].includes( job.error_kind ) ) return "next";
-    if ( !job.made.length ) {
-      App.showError( I18n.get( "insert.cut_failed" ).replace( "{error}" , job.error || job.state ) );
-      return null;
-    }
+    if ( !job.made.length ) return job.error || job.state;
     PhotoEdit.refreshAllowance();
     const photo = await Api.photo( person.photoId );
     const version = photo.versions.find( ( each ) => each.id === job.made[ 0 ] );
