@@ -32,8 +32,10 @@ The product brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 - Encrypted records, encrypted file uploads, activity log, scheduled backups,
   webhooks and Prometheus metrics (each switchable in `config/config.yaml`).
 - Add a person from any version of another photo: drag a box where they go,
-  then let AI add them, or place an AI cutout of them by hand and optionally
-  let AI blend it in.
+  then Add. The AI is told to keep everyone already there (and, when faces
+  are on, how many people the result should have).
+- Zoom (wheel, pinch or buttons) and pan (drag; Space-drag while marking a
+  box) on a photo, with Reset to see it whole.
 - People: faces in uploads are found and grouped automatically. Name people,
   merge groups and fix mistakes; a person's best faces and description go
   with AI edits that add them.

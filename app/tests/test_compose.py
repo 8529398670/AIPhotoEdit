@@ -52,7 +52,17 @@ class ComposeTest(unittest.TestCase):
         self.assertTrue(guide)
         self.assertIn("image 2", prompt)
         self.assertEqual(compose.plan("", "warmer", None, 0, 6), ("warmer", False))
+        self.assertIn("not a replacement", compose.plan("insert", "", BOX, 1, 6)[0])
         self.assertEqual(compose.plan("cutout", "", None, 0, 1), ("", False))
+
+
+    def test_insert_is_told_the_headcount_when_known(self) -> None:
+        prompt, _ = compose.plan("insert", "", BOX, 1, 6, people=4)
+        self.assertIn("Image 1 has 4 people; the result must have 5 people", prompt)
+        prompt, _ = compose.plan("insert", "", BOX, 1, 6, people=1)
+        self.assertIn("Image 1 has 1 person; the result must have 2 people", prompt)
+        self.assertNotIn("the result must have", compose.plan("insert", "", BOX, 1, 6)[0])
+        self.assertNotIn("the result must have", compose.plan("swap", "", BOX, 1, 6, people=4)[0])
 
 
 class JobRecordTest(unittest.TestCase):

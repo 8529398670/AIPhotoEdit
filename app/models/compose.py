@@ -68,7 +68,16 @@ def _with(words: str, text: str) -> str:
     return f"{text} Also: {words}" if words else text
 
 
-def insert_prompt(words: str, box: dict, has_guide: bool) -> str:
+def _headcount(people: int | None) -> str:
+    """The count to hold the model to, when the faces in the photo are known."""
+    if not people:
+        return ""
+    have = "1 person" if people == 1 else f"{people} people"
+    want = f"{people + 1} people"
+    return f" Image 1 has {have}; the result must have {want}: all {have} from image 1 plus the new one."
+
+
+def insert_prompt(words: str, box: dict, has_guide: bool, people: int | None = None) -> str:
     if has_guide:
         place = (
             "standing inside the area outlined in red in image 3, filling that area at the same scale as the people "
@@ -76,8 +85,16 @@ def insert_prompt(words: str, box: dict, has_guide: bool) -> str:
         )
     else:
         place = f"placed {box_words(box)}."
+    # Models told only "add them here" tend to turn whoever is nearest the
+    # box into the new person; every line below is there to stop that.
     text = (
-        "Image 1 is a group photo. Add the person from image 2 into image 1, " + place + " "
+        "Image 1 is a group photo. Add the person from image 2 into image 1 as one extra person, " + place + " "
+        "This is an addition, not a replacement: do not remove, replace, cover or change anyone already in image 1, "
+        "and do not give anyone in image 1 the new person's face, hair or clothes. If the area overlaps someone "
+        "already there, put the new person beside or just behind them so both stay fully recognisable."
+        + _headcount(people) + " "
+        "If image 2 shows more than one person, add only the one the photo is of (the most prominent, or the one "
+        "matching any face close-ups). "
         "Keep their face, hair, clothes and body exactly as in image 2. Match the lighting, colour, focus and grain "
         "of image 1, with natural shadows. Keep everyone else and the background exactly as they are, and keep "
         "image 1's size and framing."
@@ -129,13 +146,15 @@ def swap_prompt(words: str, box: dict, has_guide: bool) -> str:
     return _with(words, text)
 
 
-def plan(mode: str, words: str, box: dict | None, inputs: int, max_images: int, refs: int = 0, description: str = "") -> tuple[str, bool]:
+def plan(mode: str, words: str, box: dict | None, inputs: int, max_images: int, refs: int = 0, description: str = "",
+         people: int | None = None) -> tuple[str, bool]:
     """The prompt to send and whether to send the guide, for an edit with
     inputs other photos. refs face pictures of the person follow the guide.
+    people is how many faces are in the photo, when known (insert only).
     A plain or cutout edit is sent as asked."""
     if mode in ("insert", "swap") and box is not None:
         guide = max_images >= 2 + inputs
-        text = (insert_prompt if mode == "insert" else swap_prompt)(words, box, guide)
+        text = insert_prompt(words, box, guide, people) if mode == "insert" else swap_prompt(words, box, guide)
         extra = likeness_words(2 + inputs + int(guide), refs, description)
         if extra:
             text = text.replace(" Also: ", extra + " Also: ", 1) if " Also: " in text else text + extra

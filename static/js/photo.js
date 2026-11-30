@@ -28,6 +28,7 @@ const Photo = {
     PhotoAdjust.init();
     PhotoEdit.init( me );
     PhotoInsert.init( me );
+    PhotoZoom.init();
     window.addEventListener( "nav" , ( event ) => {
       // The way back and the title sit in the top bar on this screen only.
       const onPhoto = event.detail.screen === "photo";
@@ -233,6 +234,7 @@ const Photo = {
     const number = this.photo.versions.indexOf( version );
     PhotoEdit.shown( this.photo , version , ( number > 0 ? "#" + number + " " : "" ) + this.describe( version ) );
     PhotoInsert.shown( this.photo , version );
+    PhotoZoom.shown( this.photo );
     PeopleFaces.paint( this.photo , version );
   },
 

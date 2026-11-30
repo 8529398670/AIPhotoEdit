@@ -721,6 +721,11 @@ photo:
   rotate_left: "Left"
   rotate_right: "Right"
   flip_h: "Mirror"
+  zoom_label: "Zoom"
+  zoom_in: "Zoom in"
+  zoom_out: "Zoom out"
+  zoom_reset: "Reset"
+  zoom_reset_title: "Show the whole photo"
   flip_v: "Upside down"
   reset: "Reset"
   resize_label: "Size"
@@ -793,8 +798,7 @@ edit:
   prompt_quote: "“{prompt}”"
 
 # Adding a person to a photo (photo_insert.js): pick them from any version of
-# any of your photos, draw a box where they go, then let AI add them or place
-# a cutout of them by hand and, if wanted, let AI blend it in.
+# any of your photos, draw a box where they go, then Add.
 insert:
   tab_people: "People"
   tab_photos: "From a photo"
@@ -809,13 +813,12 @@ insert:
   nobody: "Nobody chosen yet."
   who: "{title} · {label}"
   choose: "Choose who"
-  where_hint: "Drag on the photo to show where they go."
+  where_hint: "Drag on the photo to show where they go. Hold Space and drag to move a zoomed photo."
   where_set: "Marked where they go. Drag again to change it."
   clear_box: "Clear"
   prompt_label: "Anything else? (optional)"
   prompt_placeholder: "For example: standing next to Grandma, with a hand on her shoulder."
-  run_ai: "Let AI add them"
-  run_place: "Place them myself"
+  run_ai: "Add"
   need_person: "Choose who to add first."
   need_box: "Drag a box on the photo where they should go."
   need_images: "{model} takes only one photo. Pick another model, such as Gemini or GPT Image."
@@ -827,15 +830,9 @@ insert:
   loading: "Loading…"
   no_photos: "No other photos yet. Upload one of the person, ideally against a plain wall."
   same_photo: "This photo"
-  # The cutout: the person with the background taken away, made once and kept
-  # as a version of their photo.
-  cutting: "Cutting them out with {service}… {seconds}s"
-  cut_failed: "Couldn't cut them out: {error}"
-  no_cutout: "Nothing here can cut a person out yet. Add a Gemini key, or ask the owner for one."
-  place_hint: "Drag them into place; drag the corner to resize."
-  soft_edges: "Soft edges"
-  saving: "Saving… {percent}%"
   blend: "Blend in"
+  # How versions made by adding someone are named. "place" versions came from
+  # the old by-hand placing and still show under this name.
   version_insert: "Added {title} (AI: {model})"
   version_blend: "Blended in (AI: {model})"
   version_cutout: "Cut out (AI: {model})"

@@ -85,6 +85,17 @@ class EditQueue:
                 continue
         return person, pictures
 
+    def _headcount(self, source: Image) -> int | None:
+        """How many faces the photo has, so an insert can be told to end with
+        one more (models otherwise tend to swap someone out), or None when
+        faces are off or cannot be found."""
+        if self.faces is None or not self.faces.on:
+            return None
+        try:
+            return len(self.faces.embed(source.data)) or None
+        except Exception:  # noqa: BLE001 -- a count is a nicety, never a failure
+            return None
+
     def _identity(self, job: edits.Job, result: Image) -> float | None:
         """How much the face where the person went looks like them (cosine
         with their average face; about 0.4 and up is them), or None when it
@@ -160,7 +171,9 @@ class EditQueue:
                     extra[0] = compose.face_picture(extra[0].data, source_face.box, margin=0.8)
                 except (OSError, ValueError):
                     pass
-        prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images, len(likeness), person.description if person else "")
+        headcount = self._headcount(source) if job.mode == edits.MODE_INSERT else None
+        prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images, len(likeness),
+                                     person.description if person else "", headcount)
         sent = [source, *extra]
         if guide and job.box is not None:
             try:

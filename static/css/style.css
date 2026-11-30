@@ -792,7 +792,15 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .photo-tile { overflow: hidden; transition: box-shadow 0.15s ease-in-out; }
 .photo-tile:hover, .photo-tile:focus-visible { box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12); }
 .photo-tile-img { aspect-ratio: 4 / 3; object-fit: cover; background: var(--bs-tertiary-bg); }
-.photo-stage { position: relative; display: flex; justify-content: center; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); }
+.photo-stage { position: relative; display: flex; justify-content: center; overflow: hidden; touch-action: pan-x pan-y; background: var(--bs-tertiary-bg); border-radius: var(--bs-border-radius); }
+/* Zoom and pan (photo_zoom.js): the frame is scaled about its centre. */
+.photo-stage.zoomed { touch-action: none; }
+.photo-stage.pan-ready, .photo-stage.pan-ready .photo-mark.marking { cursor: grab; }
+.photo-stage.panning, .photo-stage.panning * { cursor: grabbing !important; }
+.photo-frame { transform-origin: center center; will-change: transform; }
+.photo-zoom-tools { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 2; line-height: 1.5; }
+.photo-zoom-tools .btn { opacity: 0.9; }
+.photo-zoom-level { min-width: 3.75rem; font-variant-numeric: tabular-nums; }
 /* The photo takes the height the page leaves it: bar, card padding, caption, buttons. */
 .photo-view-img { display: block; max-width: 100%; max-height: calc(100vh - var(--app-navbar-height) - 12rem); object-fit: contain; }
 @supports (height: 100dvh) {
@@ -820,13 +828,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .photo-mark[hidden] { display: none; }
 .photo-mark.marking { cursor: crosshair; }
 .photo-mark-box { position: absolute; border: 3px dashed #ff2d55; background: rgba(255, 45, 85, 0.12); border-radius: 2px; pointer-events: none; }
-.photo-mark-box[hidden], .photo-place-img[hidden], .photo-place-handle[hidden] { display: none; }
-.photo-place-img { position: absolute; cursor: move; outline: 1px dashed rgba(255, 255, 255, 0.85); max-width: none; }
-.photo-place-img.flipped { transform: scaleX(-1); }
-.photo-place-handle {
-  position: absolute; width: 1.1rem; height: 1.1rem; margin: -0.55rem 0 0 -0.55rem; border-radius: 50%;
-  background: var(--bs-primary); border: 2px solid #fff; cursor: nwse-resize; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
-}
+.photo-mark-box[hidden] { display: none; }
 .insert-tile-img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bs-tertiary-bg); }
 .ai-busy #photo-ai-form, .ai-busy #photo-results, .ai-busy #photo-tree { opacity: 0.55; pointer-events: none; }
 /* The photo's title in the top bar (photo.js): the bar's text color, and a

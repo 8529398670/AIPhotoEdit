@@ -381,7 +381,7 @@
             <div id="photo-main" class="col-lg-6">
               <section id="photo-view" class="card">
                 <div class="card-body">
-                  <div class="photo-stage">
+                  <div id="photo-stage" class="photo-stage">
                     <!-- The frame is exactly the image's size, so a box drawn on it (photo_insert.js) is in the image's own fractions. -->
                     <div id="photo-frame" class="photo-frame">
                       <img id="photo-image" class="photo-view-img" alt="" />
@@ -389,9 +389,14 @@
                       <div id="photo-faces" class="photo-faces" hidden></div>
                       <div id="photo-mark" class="photo-mark" hidden>
                         <div id="photo-mark-box" class="photo-mark-box" hidden></div>
-                        <img id="photo-place-img" class="photo-place-img" alt="" draggable="false" hidden />
-                        <span id="photo-place-handle" class="photo-place-handle" hidden></span>
                       </div>
+                    </div>
+                    <!-- Zoom and pan (photo_zoom.js). -->
+                    <div class="photo-zoom-tools btn-group btn-group-sm shadow-sm" role="group" data-i18n-attr="aria-label:photo.zoom_label">
+                      <button id="photo-zoom-out" type="button" class="btn btn-light" disabled data-i18n-attr="title:photo.zoom_out,aria-label:photo.zoom_out"><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
+                      <span id="photo-zoom-level" class="btn btn-light disabled photo-zoom-level">100%</span>
+                      <button id="photo-zoom-in" type="button" class="btn btn-light" data-i18n-attr="title:photo.zoom_in,aria-label:photo.zoom_in"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
+                      <button id="photo-zoom-reset" type="button" class="btn btn-light" disabled data-i18n-attr="title:photo.zoom_reset_title"><i class="bi bi-arrows-angle-contract" aria-hidden="true"></i> <span data-i18n="photo.zoom_reset"></span></button>
                     </div>
                     <!-- Over the photo while an AI edit runs. See PhotoEdit.paintBusy. -->
                     <div id="photo-busy" class="photo-busy" role="status" hidden>
@@ -399,7 +404,6 @@
                       <span data-i18n="edit.busy_overlay"></span>
                     </div>
                   </div>
-                  <!-- While a cutout is being placed by hand (photo_insert.js). -->
                   <!-- A face on the photo was clicked: swap it for the same person's face
                        from another photo (people.js FaceSwap). -->
                   <div id="photo-swap" class="border rounded p-2 mt-2" hidden>
@@ -415,15 +419,6 @@
                       <button id="photo-swap-go" type="button" class="btn btn-sm btn-primary" disabled data-i18n="swap.go"></button>
                       <span class="small text-body-secondary" data-i18n="swap.uses_selected"></span>
                     </div>
-                  </div>
-                  <div id="photo-place-tools" class="d-flex flex-wrap align-items-center gap-2 mt-2" hidden>
-                    <span class="small text-body-secondary" data-i18n="insert.place_hint"></span>
-                    <button id="photo-place-flip" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i> <span data-i18n="photo.flip_h"></span></button>
-                    <label for="photo-place-soft" class="small text-body-secondary mb-0" data-i18n="insert.soft_edges"></label>
-                    <input id="photo-place-soft" type="range" class="form-range w-auto" min="0" max="8" step="1" value="2" />
-                    <button id="photo-place-save" type="button" class="btn btn-sm btn-primary" data-i18n="photo.save_version"></button>
-                    <button id="photo-place-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
-                    <span id="photo-place-progress" class="small text-body-secondary" hidden></span>
                   </div>
                   <p id="photo-caption" class="small text-body-secondary mt-2 mb-1"></p>
                   <p id="photo-prompt" class="small fst-italic text-break mb-1" hidden></p>
@@ -567,7 +562,6 @@
                       <div class="col-12 d-flex flex-wrap align-items-center gap-2 mt-3">
                         <button id="photo-ai-run" type="submit" class="btn btn-primary"><i class="bi bi-magic" aria-hidden="true"></i> <span data-i18n="edit.run"></span></button>
                         <button id="photo-insert-ai" type="button" class="btn btn-primary" hidden><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="insert.run_ai"></span></button>
-                        <button id="photo-insert-place" type="button" class="btn btn-outline-primary" hidden><i class="bi bi-arrows-move" aria-hidden="true"></i> <span data-i18n="insert.run_place"></span></button>
                         <span id="photo-ai-from" class="small text-body-secondary"></span>
                       </div>
                     </div>
@@ -1876,6 +1870,7 @@
   <script src="/js/photo_adjust.js"></script>
   <script src="/js/photo_edit.js"></script>
   <script src="/js/photo_insert.js"></script>
+  <script src="/js/photo_zoom.js"></script>
   <script src="/js/people.js"></script>
   <script src="/js/photo.js"></script>
   <script src="/js/ai_services.js"></script>
