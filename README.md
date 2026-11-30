@@ -34,6 +34,9 @@ The product brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 - Add a person from any version of another photo: drag a box where they go,
   then let AI add them, or place an AI cutout of them by hand and optionally
   let AI blend it in.
+- People: faces in uploads are found and grouped automatically. Name people,
+  merge groups and fix mistakes; a person's best faces and description go
+  with AI edits that add them.
 
 Still planned per the brief: albums and share links.
 
@@ -110,13 +113,23 @@ docker/restore.sh path/to/backup.tar.gz [old-secret.key]
 docker/rotate-key.sh --yes
 ```
 
-The image is `python:3.14-alpine` based. By default the port is published only
+The image is `python:3.14-slim` (Debian) based. By default the port is published only
 on 127.0.0.1 (`docker.bind_address`, `docker.host_port`), with the database
 mounted from `docker.data_dir` (`./data`). Put a TLS reverse proxy (the config
 is set up for Cloudflare Tunnel) in front for anything internet-facing, and
 set `server.public_url` so generated links use the public address.
 `docker/run.sh` asks before applying changed `docker:` settings, or takes
 `--accept-docker-changes`.
+
+### Faces
+
+People uses the InsightFace `buffalo_l` models (face detection and
+recognition), run through OpenCV. The weights are licensed for
+non-commercial use only. Outside Docker, `misc/face_models.sh` downloads and
+checks them into `~/.config/aiphotoedit/models`, where `scripts/run.sh` looks;
+without them People stays off and the rest of the app works. The Docker image
+fetches them at build time into `/app/face-models`, so it needs nothing extra
+at run time.
 
 ## Configuration
 
@@ -155,7 +168,8 @@ scripts/        run.sh, login.sh, api_docs.sh, contract_check.sh, icons.sh
                 (icons.sh redraws favicon.ico and the PNG app icons from static/icon.svg)
 static/         frontend (HTML, JS, CSS, vendored libraries)
 docs/           PRODUCT.md, the product brief
-misc/           vendor.sh, downloads a browser library into static/vendor/
+misc/           vendor.sh, downloads a browser library into static/vendor/;
+                face_models.sh, downloads the face models
 test-images/    sample green-screen group photos and people to insert
 ```
 

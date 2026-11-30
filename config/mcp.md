@@ -54,6 +54,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
 | [`edits_cancel`](#edits_cancel) | [`POST /api/edits/{edit_id}/cancel`](api.md#post-apieditsedit_idcancel) | any key | Stop an AI edit |
 | [`edits_get`](#edits_get) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | An AI edit's progress |
+| [`faces_ignore`](#faces_ignore) | [`POST /api/faces/{face_id}/ignore`](api.md#post-apifacesface_idignore) | any key | Leave a face out |
+| [`faces_move`](#faces_move) | [`POST /api/faces/{face_id}/move`](api.md#post-apifacesface_idmove) | any key | Say who a face is |
+| [`faces_split`](#faces_split) | [`POST /api/faces/{face_id}/split`](api.md#post-apifacesface_idsplit) | any key | Say a face is someone else |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
 | [`files_download_url`](#files_download_url) | [`GET /api/files/{file_id}/download`](api.md#get-apifilesfile_iddownload) | any key | Where to download a file |
@@ -68,6 +71,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`people_create`](#people_create) | [`POST /api/people`](api.md#post-apipeople) | any key | Name someone new |
+| [`people_get`](#people_get) | [`GET /api/people/{person_id}`](api.md#get-apipeopleperson_id) | any key | A person |
+| [`people_list`](#people_list) | [`GET /api/people`](api.md#get-apipeople) | any key | People |
+| [`people_merge`](#people_merge) | [`POST /api/people/{person_id}/merge`](api.md#post-apipeopleperson_idmerge) | any key | Merge two people |
+| [`people_regroup`](#people_regroup) | [`POST /api/people/regroup`](api.md#post-apipeopleregroup) | any key | Group faces again |
+| [`people_update`](#people_update) | [`POST /api/people/{person_id}`](api.md#post-apipeopleperson_id) | any key | Change a person |
 | [`photos_add_version`](#photos_add_version) | [`POST /api/photos/{photo_id}/versions`](api.md#post-apiphotosphoto_idversions) | any key | Add a version |
 | [`photos_create`](#photos_create) | [`POST /api/photos`](api.md#post-apiphotos) | any key | Add a photo |
 | [`photos_delete`](#photos_delete) | [`POST /api/photos/{photo_id}/delete`](api.md#post-apiphotosphoto_iddelete) | any key | Delete a photo |
@@ -75,6 +84,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`photos_delete_version`](#photos_delete_version) | [`POST /api/photos/{photo_id}/versions/{version_id}/delete`](api.md#post-apiphotosphoto_idversionsversion_iddelete) | any key | Delete a version |
 | [`photos_edit`](#photos_edit) | [`POST /api/photos/{photo_id}/edits`](api.md#post-apiphotosphoto_idedits) | any key | Edit a photo with AI |
 | [`photos_edits`](#photos_edits) | [`GET /api/photos/{photo_id}/edits`](api.md#get-apiphotosphoto_idedits) | any key | A photo's recent AI edits |
+| [`photos_faces`](#photos_faces) | [`GET /api/photos/{photo_id}/faces`](api.md#get-apiphotosphoto_idfaces) | any key | Faces in a photo |
 | [`photos_get`](#photos_get) | [`GET /api/photos/{photo_id}`](api.md#get-apiphotosphoto_id) | any key | One of your photos |
 | [`photos_list`](#photos_list) | [`GET /api/photos`](api.md#get-apiphotos) | any key | List your photos |
 | [`photos_rename`](#photos_rename) | [`POST /api/photos/{photo_id}/rename`](api.md#post-apiphotosphoto_idrename) | any key | Rename a photo |
@@ -877,6 +887,56 @@ Where an edit is: queued, running (made lists the results so far), or finished.
 |---|---|---|---|---|
 | `edit_id` | string | yes |  | The edit's id, from photos_edit or photos_edits. |
 
+## faces_ignore
+
+A face not worth keeping, such as a stranger in the background: it stays out of its person's likeness.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/faces/{face_id}/ignore`](api.md#post-apifacesface_idignore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `face_id` | string | yes |  | A face's id, from people_get or photos_faces. |
+| `ignored` | boolean | no | default `true` | true: not worth keeping (a stranger, a poster); false: keep it again. |
+
+## faces_move
+
+Moves the face to that person and keeps it there; the person it was with is remembered as not it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/faces/{face_id}/move`](api.md#post-apifacesface_idmove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `face_id` | string | yes |  | A face's id, from people_get or photos_faces. |
+| `person_id` | string | yes |  | Who it really is. |
+
+## faces_split
+
+Takes the face away from who it is grouped with, as a new unnamed person of its own.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/faces/{face_id}/split`](api.md#post-apifacesface_idsplit) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `face_id` | string | yes |  | A face's id, from people_get or photos_faces. |
+
 ## files_delete
 
 Move one of your files to the bin. It can be restored for ten minutes; after that it is gone. files_restore brings it back.
@@ -1117,6 +1177,110 @@ How many bytes your files use, and your quota (0 is no limit).
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## people_create
+
+A new named person, optionally starting from one face (which moves to them).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people`](api.md#post-apipeople) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `face_id` | string | no |  | A face of theirs to start with (optional). |
+| `name` | string | yes | 1 to 80 characters | Their name. |
+
+## people_get
+
+One person and every face grouped as them, best first.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/people/{person_id}`](api.md#get-apipeopleperson_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+## people_list
+
+The people in your photos: those you named, then groups of faces the server thinks are one person (suggestions to name). Faces are found in the background after each upload.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/people`](api.md#get-apipeople) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## people_merge
+
+They are the same person: every face of other_id moves to this one, and other_id goes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people/{person_id}/merge`](api.md#post-apipeopleperson_idmerge) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `other_id` | string | yes |  | The person to fold into this one; they go. |
+| `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+## people_regroup
+
+Groups every face you have not placed yourself again from scratch, around the ones you did.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people/regroup`](api.md#post-apipeopleregroup) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
+## people_update
+
+Name them, describe them, pick the faces and full-body shot sent as their likeness, or hide a suggestion. Only the fields given change.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people/{person_id}`](api.md#post-apipeopleperson_id) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `body` | object or null | no |  | A full-body shot: a version of one of your photos. |
+| `body.photo_id` | string | yes | 1 to 64 characters |  |
+| `body.version_id` | string | yes | 1 to 64 characters |  |
+| `clear_body` | boolean | no |  | Forget the full-body shot. |
+| `description` | string or null | no |  | How they look, sent with AI edits: hair, glasses, build. |
+| `hidden` | boolean or null | no |  | Hide this suggestion (unnamed people only). |
+| `name` | string or null | no |  | Their name; empty to un-name. |
+| `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
+| `refs` | array of string or null | no |  | Face ids to send as their likeness, best first. |
+
 ## photos_add_version
 
 A new version made from parent_id, which becomes the current one. The other versions stay as they are. Upload the full image and a thumbnail first, each with files_start_upload and purpose "photo", then files_finish_upload, and pass their ids here. photos_delete_version takes it back.
@@ -1251,8 +1415,9 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 | `inputs` | array of object | no |  | Other versions of your photos to use: for insert, the person. |
 | `inputs[].photo_id` | string | yes | 1 to 64 characters |  |
 | `inputs[].version_id` | string | yes | 1 to 64 characters |  |
-| `mode` | string | no | one of ``, `insert`, `blend`, `cutout` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit. |
+| `mode` | string | no | one of ``, `insert`, `blend`, `cutout`, `swap` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt); swap: replace the face inside box with the same person's face from inputs[0]. Empty for a plain edit. |
 | `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
+| `person_id` | string | no | at most 64 characters | For insert and swap: who it is, from GET /api/people. Their best faces and description go with the edit, and each result is scored by how much it looks like them. |
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
 | `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |
 | `prompt` | string | no | at most 2000 characters | What to change, in plain words. PhotoCraft's fixes take none. |
@@ -1274,6 +1439,22 @@ The photo's latest AI edits, newest first: the last 10, plus any still queued or
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list over MCP). |
+
+## photos_faces
+
+The faces found in a photo's first version and who each is. Empty until the photo has been scanned.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/photos/{photo_id}/faces`](api.md#get-apiphotosphoto_idfaces) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `photo_id` | string | yes |  | The photo's id, from GET /api/photos (photos_list). |
 
 ## photos_get
 
@@ -1625,6 +1806,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/admin/users/{user_id}/keys`](api.md#get-apiadminusersuser_idkeys) | Manages API keys, which no MCP tool does. |
 | [`GET /api/api.json`](api.md#get-apiapijson) | The API reference itself; GET /api/mcp.json is the MCP one. |
 | [`GET /api/api.md`](api.md#get-apiapimd) | The API reference itself, for people; GET /api/api.json is the same as JSON. |
+| [`GET /api/faces/{face_id}/crop`](api.md#get-apifacesface_idcrop) | Image bytes: MCP messages are JSON. |
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/photos/{photo_id}/versions/{version_id}/image`](api.md#get-apiphotosphoto_idversionsversion_idimage) | Image bytes: MCP messages are JSON, and clients cap their size. photos_get gives each version's file_id, and files_download_url says where to GET it with the same key. |

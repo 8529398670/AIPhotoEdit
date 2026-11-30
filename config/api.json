@@ -771,6 +771,9 @@
             "description": "The version the edit starts from; every result is a child of it.",
             "type": "string"
           },
+          "person_id": {
+            "type": "string"
+          },
           "photo_id": {
             "type": "string"
           },
@@ -831,6 +834,7 @@
           "mode",
           "model",
           "parent_id",
+          "person_id",
           "photo_id",
           "preset_id",
           "prompt",
@@ -892,6 +896,64 @@
         },
         "required": [
           "error"
+        ],
+        "type": "object"
+      },
+      "Face": {
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/PhotoBox",
+            "description": "Where the face is, as fractions of the photo."
+          },
+          "id": {
+            "type": "string"
+          },
+          "ignored": {
+            "description": "You said it is not worth keeping.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "type": "string"
+          },
+          "photo_id": {
+            "type": "string"
+          },
+          "photo_title": {
+            "type": "string"
+          },
+          "pinned": {
+            "description": "You put it with this person yourself.",
+            "type": "boolean"
+          },
+          "quality": {
+            "description": "0-1: size, sharpness and facing the camera.",
+            "type": "number"
+          },
+          "ref": {
+            "description": "One of the faces sent as this person's likeness.",
+            "type": "boolean"
+          },
+          "smile": {
+            "description": "Mouth width for the face's size; compare with the same person's other faces. -1 unknown.",
+            "type": "number"
+          },
+          "version_id": {
+            "description": "The photo's first version, where the face was found.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "id",
+          "ignored",
+          "person_id",
+          "photo_id",
+          "photo_title",
+          "pinned",
+          "quality",
+          "ref",
+          "smile",
+          "version_id"
         ],
         "type": "object"
       },
@@ -1664,6 +1726,134 @@
         ],
         "type": "object"
       },
+      "People": {
+        "properties": {
+          "off_reason": {
+            "type": "string"
+          },
+          "on": {
+            "description": "Whether faces are being found on this server.",
+            "type": "boolean"
+          },
+          "others": {
+            "description": "Faces seen only once and not named.",
+            "type": "integer"
+          },
+          "people": {
+            "description": "Named people A-Z, then suggestions (unnamed, 2+ faces), most faces first.",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "description": "Photos not scanned yet.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "off_reason",
+          "on",
+          "others",
+          "people",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "Person": {
+        "properties": {
+          "body": {
+            "description": "A full-body shot of them, if picked.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body_shot": {
+            "description": "The photo to add them from: the full-body shot, else the one where their face is biggest.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover": {
+            "description": "The face id to show for them.",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "faces": {
+            "description": "How many faces are grouped as this person.",
+            "type": "integer"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Empty for someone not named yet.",
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer"
+          },
+          "picked": {
+            "description": "The ones of those you starred yourself; the rest are the sharpest.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "refs": {
+            "description": "The face ids sent as their likeness, best first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cover",
+          "description",
+          "faces",
+          "id",
+          "name",
+          "photos",
+          "picked",
+          "refs"
+        ],
+        "type": "object"
+      },
+      "PersonDetail": {
+        "properties": {
+          "faces": {
+            "description": "Their faces, best first.",
+            "items": {
+              "$ref": "#/components/schemas/Face"
+            },
+            "type": "array"
+          },
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          }
+        },
+        "required": [
+          "faces",
+          "person"
+        ],
+        "type": "object"
+      },
       "Photo": {
         "properties": {
           "created_at": {
@@ -1768,6 +1958,13 @@
               }
             ]
           },
+          "identity": {
+            "description": "How much the face where the person went looks like them: about 0.4 and up is them, higher is closer. None when not measured.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "inputs": {
             "description": "Other photos it used, such as the person added.",
             "items": {
@@ -1780,10 +1977,14 @@
             "type": "string"
           },
           "mode": {
-            "description": "Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed.",
+            "description": "Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed; swap: a face swapped.",
             "type": "string"
           },
           "model": {
+            "type": "string"
+          },
+          "person_id": {
+            "description": "The person from People it was about, if any.",
             "type": "string"
           },
           "preset_id": {
@@ -1832,6 +2033,33 @@
           "w",
           "x",
           "y"
+        ],
+        "type": "object"
+      },
+      "PhotoFaces": {
+        "properties": {
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/Face"
+            },
+            "type": "array"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "person id -> name, for the faces here.",
+            "type": "object"
+          },
+          "version_id": {
+            "description": "The version the faces were found in (the first).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "faces",
+          "names",
+          "version_id"
         ],
         "type": "object"
       },
@@ -10096,6 +10324,307 @@
       },
       "x-feature": "files"
     },
+    "/api/faces/{face_id}/crop": {
+      "get": {
+        "description": "A small square JPEG of the face, for showing.",
+        "operationId": "get_api_faces_face_id_crop",
+        "parameters": [
+          {
+            "description": "A face's id, from people_get or photos_faces.",
+            "in": "path",
+            "name": "face_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "A face's picture",
+        "tags": [
+          "People"
+        ],
+        "x-mcp-http": "Image bytes: MCP messages are JSON."
+      },
+      "x-feature": "files"
+    },
+    "/api/faces/{face_id}/ignore": {
+      "post": {
+        "description": "A face not worth keeping, such as a stranger in the background: it stays out of its person's likeness.",
+        "operationId": "post_api_faces_face_id_ignore",
+        "parameters": [
+          {
+            "description": "A face's id, from people_get or photos_faces.",
+            "in": "path",
+            "name": "face_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ignored": {
+                    "default": true,
+                    "description": "true: not worth keeping (a stranger, a poster); false: keep it again.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Leave a face out",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/faces/{face_id}/move": {
+      "post": {
+        "description": "Moves the face to that person and keeps it there; the person it was with is remembered as not it.",
+        "operationId": "post_api_faces_face_id_move",
+        "parameters": [
+          {
+            "description": "A face's id, from people_get or photos_faces.",
+            "in": "path",
+            "name": "face_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "person_id": {
+                    "description": "Who it really is.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "person_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say who a face is",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/faces/{face_id}/split": {
+      "post": {
+        "description": "Takes the face away from who it is grouped with, as a new unnamed person of its own.",
+        "operationId": "post_api_faces_face_id_split",
+        "parameters": [
+          {
+            "description": "A face's id, from people_get or photos_faces.",
+            "in": "path",
+            "name": "face_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say a face is someone else",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
     "/api/files": {
       "get": {
         "description": "Your uploaded files, a page at a time: id, name, type, size, state (uploading or ready) and when. next is the offset of the following page, or null on the last one.",
@@ -16119,6 +16648,456 @@
       },
       "x-feature": "webhooks"
     },
+    "/api/people": {
+      "get": {
+        "description": "The people in your photos: those you named, then groups of faces the server thinks are one person (suggestions to name). Faces are found in the background after each upload.",
+        "operationId": "get_api_people",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "People",
+        "tags": [
+          "People"
+        ]
+      },
+      "post": {
+        "description": "A new named person, optionally starting from one face (which moves to them).",
+        "operationId": "post_api_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "face_id": {
+                    "description": "A face of theirs to start with (optional).",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Their name.",
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Name someone new",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/people/regroup": {
+      "post": {
+        "description": "Groups every face you have not placed yourself again from scratch, around the ones you did.",
+        "operationId": "post_api_people_regroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Group faces again",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/people/{person_id}": {
+      "get": {
+        "description": "One person and every face grouped as them, best first.",
+        "operationId": "get_api_people_person_id",
+        "parameters": [
+          {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "A person",
+        "tags": [
+          "People"
+        ]
+      },
+      "post": {
+        "description": "Name them, describe them, pick the faces and full-body shot sent as their likeness, or hide a suggestion. Only the fields given change.",
+        "operationId": "post_api_people_person_id",
+        "parameters": [
+          {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "description": "A full-body shot: a version of one of your photos.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PhotoInput"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clear_body": {
+                    "description": "Forget the full-body shot.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "How they look, sent with AI edits: hair, glasses, build.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hidden": {
+                    "description": "Hide this suggestion (unnamed people only).",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "Their name; empty to un-name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "refs": {
+                    "description": "Face ids to send as their likeness, best first.",
+                    "oneOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a person",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/people/{person_id}/merge": {
+      "post": {
+        "description": "They are the same person: every face of other_id moves to this one, and other_id goes.",
+        "operationId": "post_api_people_person_id_merge",
+        "parameters": [
+          {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "other_id": {
+                    "description": "The person to fold into this one; they go.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "other_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Merge two people",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
     "/api/photos": {
       "get": {
         "description": "Your photos, a page at a time, most recently changed first: title, the version each opens on, and how many versions it has.",
@@ -16671,12 +17650,13 @@
                     "type": "array"
                   },
                   "mode": {
-                    "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit.",
+                    "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt); swap: replace the face inside box with the same person's face from inputs[0]. Empty for a plain edit.",
                     "enum": [
                       "",
                       "insert",
                       "blend",
-                      "cutout"
+                      "cutout",
+                      "swap"
                     ],
                     "type": "string"
                   },
@@ -16684,6 +17664,11 @@
                     "description": "One of that service's model ids.",
                     "maxLength": 120,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "person_id": {
+                    "description": "For insert and swap: who it is, from GET /api/people. Their best faces and description go with the edit, and each result is scored by how much it looks like them.",
+                    "maxLength": 64,
                     "type": "string"
                   },
                   "preset_id": {
@@ -16764,6 +17749,63 @@
         "summary": "Edit a photo with AI",
         "tags": [
           "Edits"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/photos/{photo_id}/faces": {
+      "get": {
+        "description": "The faces found in a photo's first version and who each is. Empty until the photo has been scanned.",
+        "operationId": "get_api_photos_photo_id_faces",
+        "parameters": [
+          {
+            "description": "The photo's id, from GET /api/photos (photos_list).",
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoFaces"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Faces in a photo",
+        "tags": [
+          "People"
         ]
       },
       "x-feature": "files"
@@ -18026,6 +19068,9 @@
     },
     {
       "name": "Edits"
+    },
+    {
+      "name": "People"
     },
     {
       "name": "Photos"

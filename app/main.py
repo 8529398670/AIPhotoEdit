@@ -25,6 +25,7 @@ from app.core import metrics
 from app.core import sse
 from app.core import webhooks
 from app.core.edit_queue import EditQueue
+from app.core.face_queue import FaceQueue
 from app.core.maintenance import Maintenance
 from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, NoStore, RateLimit, SecurityHeaders
 from app.core.request_id import RequestID
@@ -90,7 +91,8 @@ def build_app(
 
     registry.on_failure = job_failed
     log_hub = sse.Hub()
-    edit_queue = EditQueue(store, settings)
+    face_queue = FaceQueue(store, settings)
+    edit_queue = EditQueue(store, settings, faces=face_queue)
     measured = metrics.Metrics()
 
     @asynccontextmanager
@@ -105,6 +107,7 @@ def build_app(
         watcher = asyncio.create_task(config_watch(settings))
         registry.start()
         await run_in_threadpool(edit_queue.start)
+        await run_in_threadpool(face_queue.start)
         try:
             yield
         finally:
@@ -113,6 +116,7 @@ def build_app(
             watcher.cancel()
             dispatcher.loop = None
             edit_queue.stop()
+            face_queue.stop()
             await registry.stop()
             log_hub.close()
             logger.on_flushed = None
@@ -152,6 +156,7 @@ def build_app(
     app.state.webhooks = dispatcher
     app.state.log_hub = log_hub
     app.state.edits = edit_queue
+    app.state.faces = face_queue
     app.state.metrics = measured
     app.state.language = lang
     # Reported to MCP clients as serverInfo.version.

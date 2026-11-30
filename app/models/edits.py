@@ -46,7 +46,10 @@ MODE_PLAIN = ""
 MODE_INSERT = "insert"
 MODE_BLEND = "blend"
 MODE_CUTOUT = "cutout"
-MODES = (MODE_PLAIN, MODE_INSERT, MODE_BLEND, MODE_CUTOUT)
+# One face in the photo swapped for the same person's face from another
+# photo (a better smile): inputs[0] is that photo, box the face to replace.
+MODE_SWAP = "swap"
+MODES = (MODE_PLAIN, MODE_INSERT, MODE_BLEND, MODE_CUTOUT, MODE_SWAP)
 # Other photos one edit may use besides the one being edited.
 MAX_INPUTS = 3
 
@@ -102,6 +105,10 @@ class Job:
     # add. box is where they go, {"x", "y", "w", "h"} as fractions, or None.
     inputs: list[dict] = field(default_factory=list)
     box: dict | None = None
+    # A person from People (app/models/people.py) being added or fixed: their
+    # best faces and description go with the edit, and each result is scored
+    # by how much its face there looks like them.
+    person_id: str = ""
 
     @property
     def finished(self) -> bool:
@@ -132,6 +139,7 @@ class Job:
             "mode": self.mode,
             "inputs": [dict(each) for each in self.inputs],
             "box": None if self.box is None else dict(self.box),
+            "person_id": self.person_id,
         }
 
     @classmethod
@@ -160,19 +168,20 @@ class Job:
             mode=record.get("mode", MODE_PLAIN),
             inputs=[dict(each) for each in record.get("inputs") or []],
             box=record.get("box"),
+            person_id=record.get("person_id", ""),
         )
 
 
 def create_job(
     store: Store, user_id: int, photo_id: str, parent_id: str, provider: str, model: str, prompt: str, count: int, preset_id: str = "",
-    mode: str = MODE_PLAIN, inputs: list[dict] | None = None, box: dict | None = None,
+    mode: str = MODE_PLAIN, inputs: list[dict] | None = None, box: dict | None = None, person_id: str = "",
 ) -> Job:
     """A queued job. The count of unfinished ones is checked in the same
     transaction that adds it, so two quick requests cannot both pass."""
     job = Job(
         id=encryption.url_token(12), user_id=user_id, photo_id=photo_id, parent_id=parent_id,
         provider=provider, model=model, prompt=prompt, count=count, created_at=utc_now(), preset_id=preset_id,
-        mode=mode, inputs=list(inputs or []), box=box,
+        mode=mode, inputs=list(inputs or []), box=box, person_id=person_id,
     )
     with store.transaction() as transaction:
         active = sum(

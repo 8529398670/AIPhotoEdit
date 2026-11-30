@@ -16,6 +16,10 @@
       "route": "GET /api/api.md"
     },
     {
+      "reason": "Image bytes: MCP messages are JSON.",
+      "route": "GET /api/faces/{face_id}/crop"
+    },
+    {
       "reason": "The MCP reference itself; tools/list gives the same list.",
       "route": "GET /api/mcp.json"
     },
@@ -2032,6 +2036,94 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Leave a face out"
+      },
+      "description": "A face not worth keeping, such as a stranger in the background: it stays out of its person's likeness.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "face_id": {
+            "description": "A face's id, from people_get or photos_faces.",
+            "type": "string"
+          },
+          "ignored": {
+            "default": true,
+            "description": "true: not worth keeping (a stranger, a poster); false: keep it again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "face_id"
+        ],
+        "type": "object"
+      },
+      "name": "faces_ignore",
+      "route": "POST /api/faces/{face_id}/ignore",
+      "title": "Leave a face out"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say who a face is"
+      },
+      "description": "Moves the face to that person and keeps it there; the person it was with is remembered as not it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "face_id": {
+            "description": "A face's id, from people_get or photos_faces.",
+            "type": "string"
+          },
+          "person_id": {
+            "description": "Who it really is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "face_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "faces_move",
+      "route": "POST /api/faces/{face_id}/move",
+      "title": "Say who a face is"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Say a face is someone else"
+      },
+      "description": "Takes the face away from who it is grouped with, as a new unnamed person of its own.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "face_id": {
+            "description": "A face's id, from people_get or photos_faces.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "face_id"
+        ],
+        "type": "object"
+      },
+      "name": "faces_split",
+      "route": "POST /api/faces/{face_id}/split",
+      "title": "Say a face is someone else"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2510,6 +2602,223 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Name someone new"
+      },
+      "description": "A new named person, optionally starting from one face (which moves to them).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "face_id": {
+            "description": "A face of theirs to start with (optional).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Their name.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "people_create",
+      "route": "POST /api/people",
+      "title": "Name someone new"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A person"
+      },
+      "description": "One person and every face grouped as them, best first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "people_get",
+      "route": "GET /api/people/{person_id}",
+      "title": "A person"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "People"
+      },
+      "description": "The people in your photos: those you named, then groups of faces the server thinks are one person (suggestions to name). Faces are found in the background after each upload.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "people_list",
+      "route": "GET /api/people",
+      "title": "People"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Merge two people"
+      },
+      "description": "They are the same person: every face of other_id moves to this one, and other_id goes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "other_id": {
+            "description": "The person to fold into this one; they go.",
+            "type": "string"
+          },
+          "person_id": {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "other_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "people_merge",
+      "route": "POST /api/people/{person_id}/merge",
+      "title": "Merge two people"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Group faces again"
+      },
+      "description": "Groups every face you have not placed yourself again from scratch, around the ones you did.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "people_regroup",
+      "route": "POST /api/people/regroup",
+      "title": "Group faces again"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a person"
+      },
+      "description": "Name them, describe them, pick the faces and full-body shot sent as their likeness, or hide a suggestion. Only the fields given change.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "A full-body shot: a version of one of your photos.",
+            "oneOf": [
+              {
+                "properties": {
+                  "photo_id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version_id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "photo_id",
+                  "version_id"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clear_body": {
+            "description": "Forget the full-body shot.",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "How they look, sent with AI edits: hair, glasses, build.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden": {
+            "description": "Hide this suggestion (unnamed people only).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Their name; empty to un-name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "type": "string"
+          },
+          "refs": {
+            "description": "Face ids to send as their likeness, best first.",
+            "oneOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "people_update",
+      "route": "POST /api/people/{person_id}",
+      "title": "Change a person"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Add a version"
       },
       "description": "A new version made from parent_id, which becomes the current one. The other versions stay as they are. Upload the full image and a thumbnail first, each with files_start_upload and purpose \"photo\", then files_finish_upload, and pass their ids here. photos_delete_version takes it back.",
@@ -2943,12 +3252,13 @@
             "type": "array"
           },
           "mode": {
-            "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit.",
+            "description": "insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt); swap: replace the face inside box with the same person's face from inputs[0]. Empty for a plain edit.",
             "enum": [
               "",
               "insert",
               "blend",
-              "cutout"
+              "cutout",
+              "swap"
             ],
             "type": "string"
           },
@@ -2956,6 +3266,11 @@
             "description": "One of that service's model ids.",
             "maxLength": 120,
             "minLength": 1,
+            "type": "string"
+          },
+          "person_id": {
+            "description": "For insert and swap: who it is, from GET /api/people. Their best faces and description go with the edit, and each result is scored by how much it looks like them.",
+            "maxLength": 64,
             "type": "string"
           },
           "photo_id": {
@@ -3022,6 +3337,32 @@
       "name": "photos_edits",
       "route": "GET /api/photos/{photo_id}/edits",
       "title": "A photo's recent AI edits"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Faces in a photo"
+      },
+      "description": "The faces found in a photo's first version and who each is. Empty until the photo has been scanned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "photo_id": {
+            "description": "The photo's id, from GET /api/photos (photos_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo_id"
+        ],
+        "type": "object"
+      },
+      "name": "photos_faces",
+      "route": "GET /api/photos/{photo_id}/faces",
+      "title": "Faces in a photo"
     },
     {
       "adminOnly": false,

@@ -19,6 +19,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Monitoring](#monitoring)
 - [AI services](#ai-services)
 - [Edits](#edits)
+- [People](#people)
 - [Photos](#photos)
 - [Presets](#presets)
 - [Schemas](#schemas)
@@ -4345,8 +4346,9 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 | `count` | integer | no | 1 to 4; default `1` | How many results to make side by side, each its own version. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `inputs` | array of [`PhotoInput`](#photoinput) | no |  | Other versions of your photos to use: for insert, the person. |
-| `mode` | string | no | one of ``, `insert`, `blend`, `cutout` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt). Empty for a plain edit. |
+| `mode` | string | no | one of ``, `insert`, `blend`, `cutout`, `swap` | insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no prompt); swap: replace the face inside box with the same person's face from inputs[0]. Empty for a plain edit. |
 | `model` | string | yes | 1 to 120 characters | One of that service's model ids. |
+| `person_id` | string | no | at most 64 characters | For insert and swap: who it is, from GET /api/people. Their best faces and description go with the edit, and each result is scored by how much it looks like them. |
 | `preset_id` | string | no | at most 64 characters | The preset the prompt came from, to remember it; optional. |
 | `prompt` | string | no | at most 2000 characters | What to change, in plain words. PhotoCraft's fixes take none. |
 | `provider` | string | yes | 1 to 40 characters | A service id from GET /api/ai (ai_services). |
@@ -4355,6 +4357,299 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 **Reply 201**: Created: queued
 
 [`EditJob`](#editjob).
+
+## People
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/faces/{face_id}/crop`](#get-apifacesface_idcrop) | A face's picture | browser session or API key, anyone signed in |
+| POST | [`/api/faces/{face_id}/ignore`](#post-apifacesface_idignore) | Leave a face out | browser session or API key, anyone signed in |
+| POST | [`/api/faces/{face_id}/move`](#post-apifacesface_idmove) | Say who a face is | browser session or API key, anyone signed in |
+| POST | [`/api/faces/{face_id}/split`](#post-apifacesface_idsplit) | Say a face is someone else | browser session or API key, anyone signed in |
+| GET | [`/api/people`](#get-apipeople) | People | browser session or API key, anyone signed in |
+| POST | [`/api/people`](#post-apipeople) | Name someone new | browser session or API key, anyone signed in |
+| POST | [`/api/people/regroup`](#post-apipeopleregroup) | Group faces again | browser session or API key, anyone signed in |
+| GET | [`/api/people/{person_id}`](#get-apipeopleperson_id) | A person | browser session or API key, anyone signed in |
+| POST | [`/api/people/{person_id}`](#post-apipeopleperson_id) | Change a person | browser session or API key, anyone signed in |
+| POST | [`/api/people/{person_id}/merge`](#post-apipeopleperson_idmerge) | Merge two people | browser session or API key, anyone signed in |
+| GET | [`/api/photos/{photo_id}/faces`](#get-apiphotosphoto_idfaces) | Faces in a photo | browser session or API key, anyone signed in |
+
+### GET /api/faces/{face_id}/crop
+
+A face's picture
+
+A small square JPEG of the face, for showing.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Image bytes: MCP messages are JSON. |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `face_id` | path | string | yes |  | A face's id, from people_get or photos_faces. |
+
+**Reply 200**: The image
+
+Text, as `image/jpeg`.
+
+### POST /api/faces/{face_id}/ignore
+
+Leave a face out
+
+A face not worth keeping, such as a stranger in the background: it stays out of its person's likeness.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`faces_ignore`](mcp.md#faces_ignore) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `face_id` | path | string | yes |  | A face's id, from people_get or photos_faces. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `ignored` | boolean | no | default `true` | true: not worth keeping (a stranger, a poster); false: keep it again. |
+
+**Reply 200**: Success
+
+[`People`](#people).
+
+### POST /api/faces/{face_id}/move
+
+Say who a face is
+
+Moves the face to that person and keeps it there; the person it was with is remembered as not it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`faces_move`](mcp.md#faces_move) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `face_id` | path | string | yes |  | A face's id, from people_get or photos_faces. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `person_id` | string | yes |  | Who it really is. |
+
+**Reply 200**: Success
+
+[`PersonDetail`](#persondetail).
+
+### POST /api/faces/{face_id}/split
+
+Say a face is someone else
+
+Takes the face away from who it is grouped with, as a new unnamed person of its own.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`faces_split`](mcp.md#faces_split) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `face_id` | path | string | yes |  | A face's id, from people_get or photos_faces. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`People`](#people).
+
+### GET /api/people
+
+People
+
+The people in your photos: those you named, then groups of faces the server thinks are one person (suggestions to name). Faces are found in the background after each upload.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_list`](mcp.md#people_list) |
+| Errors | 401, 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`People`](#people).
+
+### POST /api/people
+
+Name someone new
+
+A new named person, optionally starting from one face (which moves to them).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_create`](mcp.md#people_create) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `face_id` | string | no |  | A face of theirs to start with (optional). |
+| `name` | string | yes | 1 to 80 characters | Their name. |
+
+**Reply 201**: Created
+
+[`PersonDetail`](#persondetail).
+
+### POST /api/people/regroup
+
+Group faces again
+
+Groups every face you have not placed yourself again from scratch, around the ones you did.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_regroup`](mcp.md#people_regroup) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`People`](#people).
+
+### GET /api/people/{person_id}
+
+A person
+
+One person and every face grouped as them, best first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_get`](mcp.md#people_get) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+**Reply 200**: Success
+
+[`PersonDetail`](#persondetail).
+
+### POST /api/people/{person_id}
+
+Change a person
+
+Name them, describe them, pick the faces and full-body shot sent as their likeness, or hide a suggestion. Only the fields given change.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_update`](mcp.md#people_update) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `body` | [`PhotoInput`](#photoinput) or null | no |  | A full-body shot: a version of one of your photos. |
+| `clear_body` | boolean | no |  | Forget the full-body shot. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `description` | string or null | no |  | How they look, sent with AI edits: hair, glasses, build. |
+| `hidden` | boolean or null | no |  | Hide this suggestion (unnamed people only). |
+| `name` | string or null | no |  | Their name; empty to un-name. |
+| `refs` | array of string or null | no |  | Face ids to send as their likeness, best first. |
+
+**Reply 200**: Success
+
+[`PersonDetail`](#persondetail).
+
+### POST /api/people/{person_id}/merge
+
+Merge two people
+
+They are the same person: every face of other_id moves to this one, and other_id goes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_merge`](mcp.md#people_merge) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `other_id` | string | yes |  | The person to fold into this one; they go. |
+
+**Reply 200**: Success
+
+[`PersonDetail`](#persondetail).
+
+### GET /api/photos/{photo_id}/faces
+
+Faces in a photo
+
+The faces found in a photo's first version and who each is. Empty until the photo has been scanned.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`photos_faces`](mcp.md#photos_faces) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `photo_id` | path | string | yes |  | The photo's id, from GET /api/photos (photos_list). |
+
+**Reply 200**: Success
+
+[`PhotoFaces`](#photofaces).
 
 ## Photos
 
@@ -5133,6 +5428,7 @@ The shapes the routes above refer to by name.
 | `mode` | string | yes |  | Empty for a plain edit; insert, blend or cutout (see photos_edit). |
 | `model` | string | yes |  |  |
 | `parent_id` | string | yes |  | The version the edit starts from; every result is a child of it. |
+| `person_id` | string | yes |  |  |
 | `photo_id` | string | yes |  |  |
 | `preset_id` | string | yes |  | The preset its prompt came from, or empty. |
 | `prompt` | string | yes |  |  |
@@ -5156,6 +5452,22 @@ The shapes the routes above refer to by name.
 | `error` | string | yes |  |  |
 | `field` | string | no |  | On a 400 about one field: its name. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
+
+### Face
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `box` | [`PhotoBox`](#photobox) | yes |  | Where the face is, as fractions of the photo. |
+| `id` | string | yes |  |  |
+| `ignored` | boolean | yes |  | You said it is not worth keeping. |
+| `person_id` | string | yes |  |  |
+| `photo_id` | string | yes |  |  |
+| `photo_title` | string | yes |  |  |
+| `pinned` | boolean | yes |  | You put it with this person yourself. |
+| `quality` | number | yes |  | 0-1: size, sharpness and facing the camera. |
+| `ref` | boolean | yes |  | One of the faces sent as this person's likeness. |
+| `smile` | number | yes |  | Mouth width for the face's size; compare with the same person's other faces. -1 unknown. |
+| `version_id` | string | yes |  | The photo's first version, where the face was found. |
 
 ### File
 
@@ -5358,6 +5670,39 @@ One of these:
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### People
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `off_reason` | string | yes |  |  |
+| `on` | boolean | yes |  | Whether faces are being found on this server. |
+| `others` | integer | yes |  | Faces seen only once and not named. |
+| `people` | array of [`Person`](#person) | yes |  | Named people A-Z, then suggestions (unnamed, 2+ faces), most faces first. |
+| `waiting` | integer | yes |  | Photos not scanned yet. |
+
+### Person
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `body` | [`PhotoInput`](#photoinput) or null | no |  | A full-body shot of them, if picked. |
+| `body_shot` | [`PhotoInput`](#photoinput) or null | no |  | The photo to add them from: the full-body shot, else the one where their face is biggest. |
+| `cover` | string | yes |  | The face id to show for them. |
+| `description` | string | yes |  |  |
+| `faces` | integer | yes |  | How many faces are grouped as this person. |
+| `hidden` | boolean | no |  |  |
+| `id` | string | yes |  |  |
+| `name` | string | yes |  | Empty for someone not named yet. |
+| `photos` | integer | yes |  |  |
+| `picked` | array of string | yes |  | The ones of those you starred yourself; the rest are the sharpest. |
+| `refs` | array of string | yes |  | The face ids sent as their likeness, best first. |
+
+### PersonDetail
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `faces` | array of [`Face`](#face) | yes |  | Their faces, best first. |
+| `person` | [`Person`](#person) | yes |  |  |
+
 ### Photo
 
 | Field | Type | Required | Limits | Description |
@@ -5387,10 +5732,12 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `box` | [`PhotoBox`](#photobox) or null | no |  | Where the person was to go. |
+| `identity` | number or null | no |  | How much the face where the person went looks like them: about 0.4 and up is them, higher is closer. None when not measured. |
 | `inputs` | array of [`PhotoInput`](#photoinput) | no |  | Other photos it used, such as the person added. |
 | `job` | string | yes |  | The edit that made it (edits_get); results of one request share it. |
-| `mode` | string | no |  | Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed. |
+| `mode` | string | no |  | Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed; swap: a face swapped. |
 | `model` | string | yes |  |  |
+| `person_id` | string | no |  | The person from People it was about, if any. |
 | `preset_id` | string | no |  |  |
 | `prompt` | string | yes |  |  |
 | `provider` | string | yes |  |  |
@@ -5403,6 +5750,14 @@ One of these:
 | `w` | number | yes | at most 1 |  |
 | `x` | number | yes | 0 to 1 |  |
 | `y` | number | yes | 0 to 1 |  |
+
+### PhotoFaces
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `faces` | array of [`Face`](#face) | yes |  |  |
+| `names` | map of string | yes |  | person id -> name, for the faces here. |
+| `version_id` | string | yes |  | The version the faces were found in (the first). |
 
 ### PhotoInput
 

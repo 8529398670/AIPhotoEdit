@@ -3,39 +3,58 @@
 # --- build stage -----------------------------------------------------------
 # Only this stage runs pip. Nothing it downloads or caches survives into the
 # shipped image except the installed packages themselves.
-FROM python:3.14-alpine AS builder
+FROM python:3.14-slim AS builder
 
 WORKDIR /build
 COPY app/requirements.txt .
 
 # --only-binary=:all: means every dependency must arrive as a prebuilt wheel.
-# They all ship musllinux wheels, so nothing is compiled; if a future
-# dependency does not, the build fails loudly here instead of quietly needing
-# gcc and headers. --prefix collects the result in one directory the runtime
+# numpy and OpenCV have no musllinux wheels, which is why the image is Debian
+# based. Everything ships a manylinux wheel, so nothing is compiled; if a
+# future dependency does not, the build fails loudly here instead of quietly
+# needing gcc and headers. --prefix collects the result in one directory the runtime
 # stage can copy whole.
 RUN pip install --no-cache-dir --only-binary=:all: --prefix=/install -r requirements.txt
 
+# The face models (InsightFace buffalo_l, non-commercial weights) are fetched
+# here so the runtime stage only copies two checked files. curl is needed by
+# misc/face_models.sh; the python image has bash and python3 already.
+# /app/face-models, not /app/data/models, because /app/data is a mounted
+# volume at run time and would hide anything placed under it.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+COPY misc/face_models.sh /build/face_models.sh
+RUN bash /build/face_models.sh /face-models
+
 # --- runtime stage ---------------------------------------------------------
-FROM python:3.14-alpine AS runtime
+FROM python:3.14-slim AS runtime
 
 # ca-certificates is the only package added: webhooks call out over HTTPS, and
 # without it that fails with an opaque certificate error.
 #
-# The uid/gid are fixed at 10001 rather than left to Alpine's system range.
+# The uid/gid are fixed at 10001 rather than left to Debian's system range.
 # docker/run.sh grants this user the host's data directory, and this group
 # read-write access to config.yaml and read access to secret.key; a number in the low hundreds is likely to belong to a
 # real account on a Linux host, and that account would get the same access.
 #
 # pip is removed: nothing installs packages at runtime, and a package manager
 # is one more tool for anyone who gets code execution in here.
-RUN apk add --no-cache ca-certificates \
- && addgroup -S -g 10001 app \
- && adduser -S -u 10001 -G app -h /app -s /sbin/nologin app \
+#
+# opencv-python-headless bundles its own libraries and has no GUI code, so it
+# needs no libGL or other system packages beyond what the slim image has.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --home-dir /app --no-create-home --shell /usr/sbin/nologin app \
  && python -m pip uninstall --yes --quiet pip
 
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
+# Root-owned and world-readable; app/core/faces.py falls back to this path.
+COPY --from=builder /face-models /app/face-models
 COPY app ./app
 COPY static ./static
 # The language file and the defaults the app reads; never config.yaml or

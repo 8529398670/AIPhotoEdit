@@ -93,6 +93,7 @@ const Photo = {
     this.paintSelected();
     Dom.show( Dom.get( "photo-missing" ) , false );
     Dom.show( Dom.get( "photo-body" ) , true );
+    PeopleFaces.load( photo );
   },
 
   version( id ) {
@@ -137,6 +138,7 @@ const Photo = {
       const added = version.ai.inputs && version.ai.inputs.length ? PhotoInsert.titleOf( version.ai.inputs[ 0 ].photo_id ) : "";
       if ( version.ai.mode === "insert" ) return I18n.get( "insert.version_insert" ).replace( "{title}" , added ).replace( "{model}" , model );
       if ( version.ai.mode === "blend" ) return I18n.get( "insert.version_blend" ).replace( "{model}" , model );
+      if ( version.ai.mode === "swap" ) return I18n.get( "insert.version_swap" ).replace( "{model}" , model );
       if ( version.ai.mode === "cutout" ) return I18n.get( "insert.version_cutout" ).replace( "{model}" , model );
       return I18n.get( "edit.ai_version" ).replace( "{model}" , model );
     }
@@ -218,7 +220,7 @@ const Photo = {
     Dom.text( Dom.get( "photo-caption" ) , I18n.get( "photo.caption" )
       .replace( "{label}" , this.describe( version ) )
       .replace( "{width}" , version.width )
-      .replace( "{height}" , version.height ) );
+      .replace( "{height}" , version.height ) + ( this.matchText( version ) ? " · " + this.matchText( version ) : "" ) );
     const download = Dom.get( "photo-download" );
     download.href = Api.fileDownloadPath( version.file_id );
     Dom.show( Dom.get( "photo-delete-version" ) , version.parent !== null );
@@ -231,6 +233,7 @@ const Photo = {
     const number = this.photo.versions.indexOf( version );
     PhotoEdit.shown( this.photo , version , ( number > 0 ? "#" + number + " " : "" ) + this.describe( version ) );
     PhotoInsert.shown( this.photo , version );
+    PeopleFaces.paint( this.photo , version );
   },
 
   // The results of one prompt: AI versions made from the same version with the
@@ -246,8 +249,18 @@ const Photo = {
 
   // Side by side under the photo when there are two or more to compare. Each
   // can be looked at, or kept with the others deleted (one undo step).
+  // "face match 0.62" for a result scored against the person from People
+  // it added or fixed, or "".
+  matchText( version ) {
+    const score = version.ai && version.ai.identity;
+    if ( score === null || score === undefined ) return "";
+    return I18n.get( score < 0.35 ? "insert.match_low" : "insert.match" ).replace( "{score}" , Math.round( score * 100 ) + "%" );
+  },
+
   paintResults( version ) {
-    const group = this.siblings( version );
+    // The best likeness first, where results were scored.
+    const scored = ( each ) => ( each.ai && typeof each.ai.identity === "number" ? each.ai.identity : -1 );
+    const group = this.siblings( version ).sort( ( a , b ) => scored( b ) - scored( a ) );
     const holder = Dom.get( "photo-results" );
     Dom.show( holder , group.length > 1 );
     if ( group.length < 2 ) {
@@ -267,6 +280,10 @@ const Photo = {
             attrs: { src: Api.versionImagePath( this.photo.id , each.id , "thumb" ) , alt: "" , loading: "lazy" },
           } ) ],
         } ),
+        this.matchText( each ) ? Dom.el( "div" , {
+          class: "small text-center mt-1 " + ( scored( each ) < 0.35 ? "text-danger" : "text-body-secondary" ),
+          text: this.matchText( each ),
+        } ) : null,
         Dom.el( "button" , {
           class: "btn btn-sm btn-outline-success w-100 mt-1 text-truncate",
           attrs: { type: "button" , "data-write": "" , title: I18n.get( "edit.keep_only_title" ) },
@@ -276,7 +293,7 @@ const Photo = {
           ],
           on: { click: () => this.keepOnly( each , group ) },
         } ),
-      ],
+      ].filter( Boolean ),
     } ) ) );
   },
 

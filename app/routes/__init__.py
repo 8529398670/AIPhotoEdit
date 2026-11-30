@@ -59,6 +59,7 @@ from app.routes import (
     metrics,
     openapi,
     passwords,
+    people,
     photos,
     edits,
     presets,
@@ -174,6 +175,7 @@ MODULES = [
     metrics,
     openapi,
     passwords,
+    people,
     photos,
     edits,
     presets,
@@ -301,6 +303,7 @@ def build_routes(static_server: StaticServer, live_reload: Watcher | None = None
         Route("/docs/{page:path}", static_server.serve_docs_page),
         # One photo's screen; nav.js reads the id from the path.
         Route("/photos/{item_id}", static_server.serve_item_page),
+    Route("/people/{item_id}", static_server.serve_item_page),
     ]
     for declared in declared_routes():
         middleware = [Middleware(guard) for guard in declared.guards]

@@ -80,6 +80,7 @@
       <div class="offcanvas-body">
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
           <a class="nav-link" href="/photos" data-nav="photos"><i class="bi bi-images" aria-hidden="true"></i><span data-i18n="nav.photos"></span></a>
+          <a class="nav-link" href="/people" data-nav="people"><i class="bi bi-person-bounding-box" aria-hidden="true"></i><span data-i18n="nav.people"></span></a>
           <a class="nav-link" href="/ai" data-nav="ai"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.ai"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span><span id="view-only-badge" class="badge text-bg-secondary align-self-start mt-1" data-i18n="nav.view_only" hidden></span></span></a>
@@ -272,6 +273,66 @@
           </section>
         </section>
 
+        <!-- People (/people): faces found in your photos, grouped into people
+             to name; and one person (/people/<id>). See people.js. -->
+        <section class="view view-wide" data-view="people" data-path="/people" id="people-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="people.heading"></h2>
+          <section class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <h3 class="card-title mb-0 me-auto" data-i18n="people.heading"></h3>
+                <button id="people-regroup" type="button" class="btn btn-sm btn-outline-secondary" data-write data-i18n="people.regroup"></button>
+              </div>
+              <p id="people-status" class="text-body-secondary small" hidden></p>
+              <h4 class="h6 mt-2" data-i18n="people.named_heading"></h4>
+              <div id="people-named" class="d-flex flex-wrap gap-3 mb-4"></div>
+              <p id="people-named-empty" class="text-body-secondary small" data-i18n="people.named_empty" hidden></p>
+              <h4 class="h6" data-i18n="people.suggested_heading"></h4>
+              <p class="text-body-secondary small" data-i18n="people.suggested_hint"></p>
+              <div id="people-suggested" class="d-flex flex-wrap gap-3"></div>
+              <p id="people-others" class="text-body-secondary small mt-3 mb-0" hidden></p>
+            </div>
+          </section>
+        </section>
+
+        <section class="view view-wide" data-view="person" data-path-prefix="/people/" data-nav-parent="people" id="person-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="people.person_heading"></h2>
+          <section class="card">
+            <div class="card-body">
+              <a href="/people" class="small" data-i18n="people.back"></a>
+              <div class="d-flex flex-wrap align-items-center gap-3 mt-2 mb-3">
+                <img id="person-cover" class="person-face person-face-lg" alt="" hidden />
+                <div class="flex-grow-1">
+                  <div id="person-name" class="fs-4"></div>
+                  <div id="person-count" class="small text-body-secondary"></div>
+                </div>
+                <div class="d-flex gap-2" data-write>
+                  <select id="person-merge" class="form-select form-select-sm" data-i18n-attr="aria-label:people.merge_label"></select>
+                  <button id="person-merge-go" type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-i18n="people.merge"></button>
+                </div>
+              </div>
+              <div class="row g-3">
+                <div class="col-lg-6">
+                  <label for="person-description" class="form-label" data-i18n="people.description_label"></label>
+                  <textarea id="person-description" class="form-control" rows="2" maxlength="600" data-i18n-attr="placeholder:people.description_placeholder"></textarea>
+                  <div class="d-flex gap-2 mt-2" data-write>
+                    <button id="person-description-save" type="button" class="btn btn-sm btn-primary" data-i18n="ui.save"></button>
+                  </div>
+                  <p class="form-text" data-i18n="people.description_hint"></p>
+                </div>
+                <div class="col-lg-6">
+                  <div class="form-label" data-i18n="people.body_label"></div>
+                  <div id="person-body" class="d-flex flex-wrap gap-2"></div>
+                  <p class="form-text" data-i18n="people.body_hint"></p>
+                </div>
+              </div>
+              <h4 class="h6 mt-3" data-i18n="people.faces_heading"></h4>
+              <p class="text-body-secondary small" data-i18n="people.faces_hint"></p>
+              <div id="person-faces" class="d-flex flex-wrap gap-3"></div>
+            </div>
+          </section>
+        </section>
+
         <!-- One photo (/photos/<id>): the version showing, and its history as
              a tree beside it. Crop, rotate and resize open in place of the
              photo. See photo.js and photo_adjust.js. -->
@@ -292,6 +353,8 @@
                     <!-- The frame is exactly the image's size, so a box drawn on it (photo_insert.js) is in the image's own fractions. -->
                     <div id="photo-frame" class="photo-frame">
                       <img id="photo-image" class="photo-view-img" alt="" />
+                      <!-- Who is who: a box on each face found (people.js PeopleFaces). -->
+                      <div id="photo-faces" class="photo-faces" hidden></div>
                       <div id="photo-mark" class="photo-mark" hidden>
                         <div id="photo-mark-box" class="photo-mark-box" hidden></div>
                         <img id="photo-place-img" class="photo-place-img" alt="" draggable="false" hidden />
@@ -305,6 +368,22 @@
                     </div>
                   </div>
                   <!-- While a cutout is being placed by hand (photo_insert.js). -->
+                  <!-- A face on the photo was clicked: swap it for the same person's face
+                       from another photo (people.js FaceSwap). -->
+                  <div id="photo-swap" class="border rounded p-2 mt-2" hidden>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                      <img id="photo-swap-face" class="person-face person-face-sm" alt="" />
+                      <span id="photo-swap-title" class="fw-semibold me-auto"></span>
+                      <a id="photo-swap-person" class="btn btn-sm btn-outline-secondary" data-i18n="swap.open_person"></a>
+                      <button id="photo-swap-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+                    </div>
+                    <p id="photo-swap-hint" class="small text-body-secondary mb-2"></p>
+                    <div id="photo-swap-list" class="d-flex flex-wrap gap-2 mb-2"></div>
+                    <div class="d-flex flex-wrap align-items-center gap-2" data-write>
+                      <button id="photo-swap-go" type="button" class="btn btn-sm btn-primary" disabled data-i18n="swap.go"></button>
+                      <span class="small text-body-secondary" data-i18n="swap.uses_selected"></span>
+                    </div>
+                  </div>
                   <div id="photo-place-tools" class="d-flex flex-wrap align-items-center gap-2 mt-2" hidden>
                     <span class="small text-body-secondary" data-i18n="insert.place_hint"></span>
                     <button id="photo-place-flip" type="button" class="btn btn-sm btn-outline-secondary"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i> <span data-i18n="photo.flip_h"></span></button>
@@ -381,6 +460,7 @@
                 <button id="photo-adjust-button" type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.adjust_button"><i class="bi bi-crop" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.adjust_button"></span></button>
                 <button id="photo-blend" type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" data-write hidden data-i18n-attr="title:insert.blend"><i class="bi bi-brilliance" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="insert.blend"></span></button>
                 <button id="photo-more" type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" data-write hidden data-i18n-attr="title:edit.more_like_this"><i class="bi bi-images" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="edit.more_like_this"></span></button>
+                <button id="photo-faces-toggle" type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" aria-pressed="false" data-i18n-attr="title:people.photo_faces" hidden><i class="bi bi-person-bounding-box" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="people.photo_faces"></span></button>
                 <a id="photo-download" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" download data-i18n-attr="title:photo.download_button"><i class="bi bi-download" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.download_button"></span></a>
                 <button id="photo-delete-version" type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.delete_version_button"><i class="bi bi-trash" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.delete_version_button"></span></button>
                 <button id="photo-delete" type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" data-write data-i18n-attr="title:photo.delete_button"><i class="bi bi-trash-fill" aria-hidden="true"></i> <span class="d-lg-none d-xxl-inline" data-i18n="photo.delete_button"></span></button>
@@ -1649,6 +1729,10 @@
         </div>
         <div class="modal-body">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div class="btn-group btn-group-sm" role="group">
+              <button id="insert-tab-people" type="button" class="btn btn-outline-primary"><i class="bi bi-person-bounding-box" aria-hidden="true"></i> <span data-i18n="insert.tab_people"></span></button>
+              <button id="insert-tab-photos" type="button" class="btn btn-outline-primary"><i class="bi bi-images" aria-hidden="true"></i> <span data-i18n="insert.tab_photos"></span></button>
+            </div>
             <button id="insert-back" type="button" class="btn btn-sm btn-outline-secondary" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i> <span data-i18n="insert.back"></span></button>
             <label class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-upload" aria-hidden="true"></i> <span data-i18n="insert.upload"></span><input id="insert-upload" type="file" accept="image/*" class="d-none" /></label>
             <span id="insert-status" class="small text-body-secondary"></span>
@@ -1740,6 +1824,7 @@
   <script src="/js/photo_adjust.js"></script>
   <script src="/js/photo_edit.js"></script>
   <script src="/js/photo_insert.js"></script>
+  <script src="/js/people.js"></script>
   <script src="/js/photo.js"></script>
   <script src="/js/ai_services.js"></script>
   <script src="/js/ai_shared.js"></script>

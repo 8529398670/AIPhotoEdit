@@ -1,7 +1,7 @@
 # Pinned, so the first build is reproducible and does not silently resolve to
-# newer versions. Every package here ships prebuilt wheels for Alpine
-# (musllinux) as well as glibc Linux, macOS, and Windows, so installing them
-# never needs a compiler -- the Dockerfile enforces that with --only-binary.
+# newer versions. Every package here ships prebuilt wheels for glibc Linux
+# (the Debian-based Docker image), macOS and Windows, so installing them never
+# needs a compiler -- the Dockerfile enforces that with --only-binary.
 #
 # Plain uvicorn, not uvicorn[standard]: uvloop and httptools would add speed
 # this app does not need, and more native code to trust.
@@ -19,3 +19,8 @@ msgspec==0.22.0
 # version the server made (an AI edit), and a smaller copy of a big photo to
 # send to a service. The page still makes the thumbnails for what it uploads.
 Pillow==13.0.0
+# Faces (app/core/faces.py): OpenCV runs the InsightFace ONNX models, and
+# numpy holds the face vectors. OpenCV rather than onnxruntime because
+# onnxruntime has no wheels for Intel Macs, and neither has any for Alpine.
+numpy==2.5.5
+opencv-python-headless==5.1.0.95

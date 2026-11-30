@@ -249,6 +249,8 @@ def photo_image(method: str, normalised: str) -> bool:
     so a screen of photos is dozens at once. They share the upload budget --
     bytes, not actions -- rather than using up what the page needs."""
     parts = normalised.split("/")
+    if method in ("GET", "HEAD") and len(parts) == 5 and parts[1:3] == ["api", "faces"] and parts[4] == "crop":
+        return True  # a face's picture on People: one per face, the same way
     return method in ("GET", "HEAD") and len(parts) == 7 and parts[1:3] == ["api", "photos"] and parts[4] == "versions" and parts[6] == "image"
 
 

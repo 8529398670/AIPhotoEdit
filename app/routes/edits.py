@@ -24,7 +24,7 @@ from app.apidocs import PATH, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
-from app.models import ai_keys, compose, edits, presets, to_iso
+from app.models import ai_keys, compose, edits, people, presets, to_iso
 from app.models import photos as photo_models
 from app.providers import run as ai_run
 from app.routes.helpers import DateTime, Refused, get_store
@@ -59,6 +59,7 @@ class EditJob(Reply):
     mode: Annotated[str, Meta(description="Empty for a plain edit; insert, blend or cutout (see photos_edit).")]
     inputs: list[InputRef]
     box: Box | None
+    person_id: str
     created_at: DateTime
     started_at: DateTime | None
     finished_at: DateTime | None
@@ -84,6 +85,7 @@ def job_row(job: edits.Job) -> EditJob:
         mode=job.mode,
         inputs=[msgspec.convert(each, InputRef) for each in job.inputs],
         box=None if job.box is None else msgspec.convert(job.box, Box),
+        person_id=job.person_id,
         created_at=to_iso(job.created_at),
         started_at=to_iso(job.started_at),
         finished_at=to_iso(job.finished_at),
@@ -98,15 +100,16 @@ class StartEdit(PhotoPath):
     count: Annotated[int, Meta(ge=1, le=ai_run.RESULTS_MAX, description="How many results to make side by side, each its own version.")] = 1
     preset_id: Annotated[str, Meta(max_length=64, description="The preset the prompt came from, to remember it; optional.")] = ""
     mode: Annotated[
-        Literal["", "insert", "blend", "cutout"],
+        Literal["", "insert", "blend", "cutout", "swap"],
         Meta(description="insert: add the person in inputs[0] inside box (prompt is optional extra words); blend: match "
              "the lighting of a person placed by hand inside box; cutout: remove the background (a cutout model, no "
-             "prompt). Empty for a plain edit."),
+             "prompt); swap: replace the face inside box with the same person's face from inputs[0]. Empty for a plain edit."),
     ] = ""
     inputs: Annotated[
         list[InputRef], Meta(max_length=edits.MAX_INPUTS, description="Other versions of your photos to use: for insert, the person."),
     ] = []
     box: Annotated[Box | None, Meta(description="For insert and blend: where the person goes or is.")] = None
+    person_id: Annotated[str, Meta(max_length=64, description="For insert and swap: who it is, from GET /api/people. Their best faces and description go with the edit, and each result is scored by how much it looks like them.")] = ""
 
 
 @route(
@@ -131,6 +134,13 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
         raise Refused(400, "pick the person to add and where they go")
     if body.mode == edits.MODE_BLEND and body.box is None:
         raise Refused(400, "say where the person to blend in is")
+    if body.mode == edits.MODE_SWAP and (not body.inputs or body.box is None):
+        raise Refused(400, "pick the face to swap in and the face it replaces")
+    if body.person_id:
+        try:
+            people.mine(store, user_id, body.person_id)
+        except people.PeopleError as error:
+            raise Refused(404, str(error)) from None
     for each in body.inputs:
         source_version(request, each)
     box = None if body.box is None else msgspec.to_builtins(body.box)
@@ -155,7 +165,7 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
     try:
         job = edits.create_job(
             store, user_id, photo.id, body.version_id, provider.id, body.model, prompt, body.count, preset_id,
-            mode=body.mode, inputs=[msgspec.to_builtins(each) for each in body.inputs], box=box,
+            mode=body.mode, inputs=[msgspec.to_builtins(each) for each in body.inputs], box=box, person_id=body.person_id,
         )
     except edits.TooManyEditsError as error:
         raise Refused(409, str(error)) from None

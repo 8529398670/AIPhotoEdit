@@ -39,6 +39,8 @@ const PhotoInsert = {
     Dom.onPress( Dom.get( "photo-insert-place" ) , () => this.placeMyself() );
     Dom.onPress( Dom.get( "photo-blend" ) , () => this.blend() );
     Dom.onPress( Dom.get( "insert-back" ) , () => this.listPhotos() );
+    Dom.onPress( Dom.get( "insert-tab-people" ) , () => this.listPeople() );
+    Dom.onPress( Dom.get( "insert-tab-photos" ) , () => this.listPhotos() );
     Dom.onPress( Dom.get( "photo-place-flip" ) , () => this.flip() );
     Dom.onPress( Dom.get( "photo-place-save" ) , () => this.savePlaced() );
     Dom.onPress( Dom.get( "photo-place-cancel" ) , () => this.closePlacer() );
@@ -110,7 +112,65 @@ const PhotoInsert = {
 
   openPicker() {
     this.modal().show();
-    this.listPhotos();
+    this.listPeople();
+  },
+
+  tab( people ) {
+    Dom.get( "insert-tab-people" ).classList.toggle( "active" , people );
+    Dom.get( "insert-tab-photos" ).classList.toggle( "active" , !people );
+  },
+
+  // People first: picking someone by name sends their best faces and
+  // description along, which keeps the face truer than one photo alone.
+  async listPeople() {
+    this.tab( true );
+    Dom.text( Dom.get( "insert-modal-title" ) , I18n.get( "insert.pick_person" ) );
+    Dom.show( Dom.get( "insert-back" ) , false );
+    this.status( I18n.get( "insert.loading" ) );
+    let reply;
+    try {
+      reply = await Api.request( "/api/people" );
+    } catch ( error ) {
+      this.status( error.message );
+      return;
+    }
+    this.status( "" );
+    const chosen = reply.people.filter( ( person ) => person.body_shot && ( person.name || person.faces >= 2 ) );
+    const grid = Dom.get( "insert-grid" );
+    if ( !chosen.length ) {
+      Dom.swap( grid , Dom.el( "p" , { class: "col-12 small text-body-secondary" , text: I18n.get( "insert.no_people" ) } ) );
+      return;
+    }
+    Dom.swap( grid , ...chosen.map( ( person ) => this.tile(
+      People.cropPath( person.cover ),
+      person.name || I18n.get( "people.unnamed" ),
+      I18n.get( "people.faces" ).replace( "{count}" , person.faces ).replace( "{photos}" , person.photos ),
+      () => this.choosePerson( person ),
+    ) ) );
+  },
+
+  async choosePerson( person ) {
+    let photo;
+    try {
+      photo = await Api.photo( person.body_shot.photo_id );
+    } catch ( error ) {
+      this.status( error.message );
+      return;
+    }
+    const version = photo.versions.find( ( each ) => each.id === person.body_shot.version_id ) || photo.versions[ 0 ];
+    this.titles[ photo.id ] = photo.title;
+    const name = person.name || I18n.get( "people.unnamed" );
+    this.person = {
+      photoId: photo.id,
+      versionId: version.id,
+      title: name,
+      label: photo.title,
+      version: version,
+      personId: person.id,
+      cover: person.cover,
+    };
+    this.modal().hide();
+    this.paintPerson();
   },
 
   status( text ) {
@@ -133,6 +193,7 @@ const PhotoInsert = {
   },
 
   async listPhotos() {
+    this.tab( false );
     Dom.text( Dom.get( "insert-modal-title" ) , I18n.get( "insert.pick_photo" ) );
     Dom.show( Dom.get( "insert-back" ) , false );
     this.status( I18n.get( "insert.loading" ) );
@@ -205,11 +266,12 @@ const PhotoInsert = {
   paintPerson() {
     const person = this.person;
     const thumb = Dom.get( "photo-insert-thumb" );
-    if ( person ) thumb.src = Api.versionImagePath( person.photoId , person.versionId , "thumb" );
+    if ( person ) thumb.src = person.cover ? People.cropPath( person.cover ) : Api.versionImagePath( person.photoId , person.versionId , "thumb" );
     Dom.show( thumb , Boolean( person ) );
-    Dom.text( Dom.get( "photo-insert-who" ) , person
-      ? I18n.get( "insert.who" ).replace( "{title}" , person.title ).replace( "{label}" , person.label )
-      : I18n.get( "insert.nobody" ) );
+    let words = I18n.get( "insert.nobody" );
+    if ( person && person.personId ) words = I18n.get( "insert.who_person" ).replace( "{name}" , person.title );
+    else if ( person ) words = I18n.get( "insert.who" ).replace( "{title}" , person.title ).replace( "{label}" , person.label );
+    Dom.text( Dom.get( "photo-insert-who" ) , words );
   },
 
   async upload( input ) {
@@ -334,6 +396,7 @@ const PhotoInsert = {
       mode: "insert",
       inputs: [ { photo_id: this.person.photoId , version_id: this.person.versionId } ],
       box: this.box,
+      person_id: this.person.personId || "",
     } );
     // The result keeps the box (More like this reuses it); the outline would
     // only hide the person just added.
@@ -408,6 +471,9 @@ const PhotoInsert = {
     const version = photo.versions.find( ( each ) => each.id === job.made[ 0 ] );
     if ( !version ) return null;
     this.choose( photo , version );
+    // Still the same person from People, now cut out.
+    if ( person.personId ) Object.assign( this.person , { personId: person.personId , cover: person.cover , title: person.title } );
+    this.paintPerson();
     return this.person;
   },
 

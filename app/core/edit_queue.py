@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app.core import config_live
 from app.core.config import Config
 from app.core.db import Store
-from app.models import ai_keys, ai_models, compose, edits, files, images, photos
+from app.models import ai_keys, ai_models, compose, edits, files, images, people, photos
 from app.providers import BY_ID, run
 from app.providers.base import FAIL_FAILED, Image, ProviderError
 
@@ -25,8 +25,11 @@ WORKERS = 3
 
 
 class EditQueue:
-    def __init__(self, store: Store, settings: config_live.Holder, workers: int = WORKERS) -> None:
+    def __init__(self, store: Store, settings: config_live.Holder, workers: int = WORKERS, faces=None) -> None:  # noqa: ANN001
         self.store = store
+        # app/core/face_queue.FaceQueue, to score results by likeness; None or
+        # off and they are not scored.
+        self.faces = faces
         self.settings = settings
         self.workers = workers
         self.pool: ThreadPoolExecutor | None = None
@@ -56,6 +59,45 @@ class EditQueue:
         if job.month:
             ai_keys.give_back(self.store, job.user_id, job.month, job.count - len(job.made))
         edits.interrupted(self.store, job.id)
+
+    def _person(self, cfg: Config, job: edits.Job, budget: int) -> tuple[people.Person | None, list[Image]]:
+        """The person an edit is about, and up to budget close-ups of their
+        best faces to send as their likeness. Faces whose photo is gone are
+        skipped; none at all is fine (the edit just has less to go on)."""
+        if not job.person_id:
+            return None, []
+        person = people.get_person(self.store, job.person_id)
+        if person is None or person.user_id != job.user_id:
+            return None, []
+        faces = [face for face in people.faces_of_user(self.store, job.user_id) if face.person_id == person.id and not face.ignored]
+        pictures: list[Image] = []
+        for face in people.refs_of(person, faces):
+            if len(pictures) >= budget:
+                break
+            photo = photos.get_photo(self.store, face.photo_id)
+            version = None if photo is None or photo.deleted else photo.version(face.version_id)
+            file = None if version is None else files.get_file(self.store, version.file_id)
+            if file is None:
+                continue
+            try:
+                pictures.append(compose.face_picture(files.read_bytes(cfg, file), face.box))
+            except (files.FileMissingError, OSError, ValueError):
+                continue
+        return person, pictures
+
+    def _identity(self, job: edits.Job, result: Image) -> float | None:
+        """How much the face where the person went looks like them (cosine
+        with their average face; about 0.4 and up is them), or None when it
+        cannot be told."""
+        if self.faces is None or not self.faces.on or job.box is None:
+            return None
+        try:
+            found = [face for face in self.faces.embed(result.data) if compose.inside(face.box, job.box)]
+        except Exception:  # noqa: BLE001 -- a score is a nicety, never a failure
+            return None
+        if not found:
+            return 0.0
+        return max(people.likeness(self.store, job.person_id, face.embedding) for face in found)
 
     def _run(self, job_id: str) -> None:
         try:
@@ -107,7 +149,18 @@ class EditQueue:
         model = model or (ai_models.model_of(self.store, provider, job.model) if provider else None)
         model = model or (provider.model(job.model) if provider else None)
         max_images = model.max_images if model else 1 + len(extra)
-        prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images)
+        _, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images)
+        person, likeness = self._person(cfg, job, compose.ref_budget(job.mode, len(extra), guide, max_images))
+        if job.mode == edits.MODE_SWAP and person is not None and extra:
+            # The face to swap in, close up, rather than its whole photo.
+            source_face = next((face for face in people.faces_of_photo(self.store, job.inputs[0].get("photo_id", ""))
+                                if face.person_id == person.id), None)
+            if source_face is not None:
+                try:
+                    extra[0] = compose.face_picture(extra[0].data, source_face.box, margin=0.8)
+                except (OSError, ValueError):
+                    pass
+        prompt, guide = compose.plan(job.mode, job.prompt, job.box, len(extra), max_images, len(likeness), person.description if person else "")
         sent = [source, *extra]
         if guide and job.box is not None:
             try:
@@ -115,6 +168,7 @@ class EditQueue:
             except (OSError, ValueError) as error:
                 edits.finish(self.store, job_id, [], f"could not mark where the person goes: {error}", edits.KIND_PHOTO)
                 return
+        sent.extend(likeness)
 
         label = provider.label if provider else job.provider
         title = photo.title if photo else "photo"
@@ -130,6 +184,8 @@ class EditQueue:
             ai = {"provider": job.provider, "model": job.model, "prompt": job.prompt, "job": job_id, "preset_id": job.preset_id}
             if job.mode:
                 ai.update(mode=job.mode, inputs=[dict(each) for each in job.inputs], box=job.box)
+            if job.person_id:
+                ai.update(person_id=job.person_id, identity=self._identity(job, result))
             try:
                 _, version = photos.add_version(
                     self.store, cfg, job.photo_id, job.user_id, job.parent_id, photos.OP_AI, image, None, ai=ai, make_current=first,

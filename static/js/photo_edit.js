@@ -378,6 +378,7 @@ const PhotoEdit = {
       mode: version.ai.mode || "",
       inputs: version.ai.inputs || [],
       box: version.ai.box || null,
+      person_id: version.ai.person_id || "",
     } );
   },
 

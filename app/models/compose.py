@@ -97,12 +97,49 @@ def blend_prompt(words: str, box: dict, has_guide: bool) -> str:
     return _with(words, text)
 
 
-def plan(mode: str, words: str, box: dict | None, inputs: int, max_images: int) -> tuple[str, bool]:
+def likeness_words(first: int, refs: int, description: str) -> str:
+    """What to say about a person's extra face pictures and description."""
+    text = ""
+    if refs == 1:
+        text += f" Image {first} is a close-up of the same person's face from another photo: use it to get their face exactly right."
+    elif refs > 1:
+        text += (f" Images {first} to {first + refs - 1} are close-ups of the same person's face from other photos: "
+                 "use them to get their face exactly right.")
+    if description:
+        text += f" They look like this: {description.strip()}."
+    return text
+
+
+def ref_budget(mode: str, inputs: int, guide: bool, max_images: int) -> int:
+    """How many face pictures fit after the photo, the inputs and the guide."""
+    if mode not in ("insert", "swap"):
+        return 0
+    return max(0, max_images - 1 - inputs - int(guide))
+
+
+def swap_prompt(words: str, box: dict, has_guide: bool) -> str:
+    where = "inside the area outlined in red in image 3" if has_guide else box_words(box)
+    text = (
+        f"Image 1 is a group photo. Replace only the face of the person {where} with their face from image 2 "
+        "(the same person, with a better expression). Keep their head angle, hair, size and position as in image 1, "
+        "and match image 1's lighting, colour, focus and skin tone. Change nothing else: everyone else, the "
+        "background, the size and the framing stay exactly as they are."
+        + (" The red outline must not appear in the result." if has_guide else "")
+    )
+    return _with(words, text)
+
+
+def plan(mode: str, words: str, box: dict | None, inputs: int, max_images: int, refs: int = 0, description: str = "") -> tuple[str, bool]:
     """The prompt to send and whether to send the guide, for an edit with
-    inputs other photos. A plain or cutout edit is sent as asked."""
-    if mode == "insert" and box is not None:
+    inputs other photos. refs face pictures of the person follow the guide.
+    A plain or cutout edit is sent as asked."""
+    if mode in ("insert", "swap") and box is not None:
         guide = max_images >= 2 + inputs
-        return insert_prompt(words, box, guide), guide
+        text = (insert_prompt if mode == "insert" else swap_prompt)(words, box, guide)
+        extra = likeness_words(2 + inputs + int(guide), refs, description)
+        if extra:
+            text = text.replace(" Also: ", extra + " Also: ", 1) if " Also: " in text else text + extra
+        return text, guide
     if mode == "blend" and box is not None:
         guide = max_images >= 2
         return blend_prompt(words, box, guide), guide
@@ -151,3 +188,27 @@ def _trimmed(out: Pil.Image) -> Image:
     buffer = io.BytesIO()
     out.crop(bounds).save(buffer, "PNG")
     return Image(buffer.getvalue(), "image/png")
+
+
+def face_picture(data: bytes, box: dict, margin: float = 0.6, size: int = 512) -> Image:
+    """A close-up of one face (box, as fractions of the upright photo) with
+    room around it for hair, at most size pixels, to send as a likeness."""
+    from PIL import ImageOps
+
+    picture = ImageOps.exif_transpose(Pil.open(io.BytesIO(data))).convert("RGB")
+    width, height = picture.size
+    cx, cy = (box["x"] + box["w"] / 2) * width, (box["y"] + box["h"] / 2) * height
+    side = max(box["w"] * width, box["h"] * height) * (1 + 2 * margin)
+    area = (max(0, cx - side / 2), max(0, cy - side / 2), min(width, cx + side / 2), min(height, cy + side / 2))
+    face = picture.crop(tuple(round(v) for v in area))
+    face.thumbnail((size, size))
+    out = io.BytesIO()
+    face.save(out, "JPEG", quality=90)
+    return Image(out.getvalue(), "image/jpeg")
+
+
+def inside(face_box: dict, box: dict, slack: float = 0.15) -> bool:
+    """Whether a face's centre is within box, give or take slack of its size."""
+    cx, cy = face_box["x"] + face_box["w"] / 2, face_box["y"] + face_box["h"] / 2
+    x, y, w, h = _clamp(box)
+    return x - w * slack <= cx <= x + w * (1 + slack) and y - h * slack <= cy <= y + h * (1 + slack)

@@ -65,6 +65,11 @@ BUCKET_AI_MODELS = "ai_models"
 # and the saved prompts offered beside the prompt box (app/models/presets.py).
 BUCKET_EDITS = "edits"
 BUCKET_PRESETS = "presets"
+# Faces found in each photo's first version, the people they are grouped
+# into, and which photo was scanned at which version (app/models/people.py).
+BUCKET_FACES = "faces"
+BUCKET_PEOPLE = "people"
+BUCKET_FACE_SCANS = "face_scans"
 BUCKET_META = "meta"
 
 BUCKETS = (
@@ -85,6 +90,9 @@ BUCKETS = (
     BUCKET_AI_MODELS,
     BUCKET_EDITS,
     BUCKET_PRESETS,
+    BUCKET_FACES,
+    BUCKET_PEOPLE,
+    BUCKET_FACE_SCANS,
     BUCKET_META,
 )
 

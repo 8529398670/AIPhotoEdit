@@ -80,9 +80,11 @@ class AiEdit(Reply):
     prompt: str
     job: Annotated[str, Meta(description="The edit that made it (edits_get); results of one request share it.")]
     preset_id: str = ""
-    mode: Annotated[str, Meta(description="Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed.")] = ""
+    mode: Annotated[str, Meta(description="Empty for a plain edit; insert: a person added; blend: a placed person blended in; cutout: background removed; swap: a face swapped.")] = ""
     inputs: Annotated[list[InputRef], Meta(description="Other photos it used, such as the person added.")] = []
     box: Annotated[Box | None, Meta(description="Where the person was to go.")] = None
+    person_id: Annotated[str, Meta(description="The person from People it was about, if any.")] = ""
+    identity: Annotated[float | None, Meta(description="How much the face where the person went looks like them: about 0.4 and up is them, higher is closer. None when not measured.")] = None
 
 
 class Place(Reply):
@@ -271,6 +273,7 @@ def create_photo(request: Request, body: CreatePhoto) -> Photo:
     image = models.Image(body.file_id, body.thumb_id, body.width, body.height)
     try:
         photo = models.create_photo(get_store(request), get_config(request), actor_from(request).user.id, body.title, image)
+        request.app.state.faces.nudge()
     except models.PhotoError as error:
         raise _refusal(error) from None
     audit(request, KIND_ADMIN, "photo added", {"photo_id": photo.id})

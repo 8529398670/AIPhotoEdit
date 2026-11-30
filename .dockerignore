@@ -22,6 +22,8 @@ config/.config.yaml.*
 docker/
 scripts/
 misc/
+# ...except the face model fetcher, which the image build runs.
+!misc/face_models.sh
 app/core/layout_pinned.py
 app/build_info.py
 **/__pycache__

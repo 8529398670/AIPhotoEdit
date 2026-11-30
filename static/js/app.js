@@ -201,6 +201,7 @@ const App = {
     loading.push( Files.init( me ) );
     loading.push( Photos.init( me ) );
     Photo.init( me );
+    People.init( me );
     loading.push( AiServices.init( me ) );
     About.init( me );
 
