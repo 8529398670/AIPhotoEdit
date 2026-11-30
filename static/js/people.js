@@ -8,6 +8,7 @@ const People = {
   me: null,
   list: null,
   person: null,
+  close: 0.3,
 
   init( me ) {
     this.me = me;
@@ -19,6 +20,19 @@ const People = {
     Dom.onPress( Dom.get( "people-regroup" ) , () => this.regroup() );
     Dom.onPress( Dom.get( "person-description-save" ) , () => this.saveDescription() );
     Dom.onPress( Dom.get( "person-merge-go" ) , () => this.merge() );
+    Dom.get( "people-add-form" ).addEventListener( "submit" , ( event ) => { event.preventDefault(); this.addPerson(); } );
+    Dom.onPress( Dom.get( "person-delete" ) , () => this.remove() );
+    Dom.get( "person-upload" ).addEventListener( "change" , ( event ) => this.upload( event.target ) );
+    Dom.onPress( Dom.get( "person-pick" ) , () => PersonPhotos.open() );
+    Dom.get( "person-match-by" ).addEventListener( "change" , ( event ) => this.change( { match_by: event.target.value } )
+      .then( () => Dom.toast( I18n.get( "people.match_saved" ) , "ok" ) )
+      .catch( ( error ) => App.showError( error.message ) ) );
+    Dom.get( "person-close" ).addEventListener( "input" , ( event ) => {
+      this.close = Number( event.target.value );
+      clearTimeout( this.closeTimer );
+      this.closeTimer = setTimeout( () => this.open( this.person.person.id ) , 250 );
+    } );
+    PersonPhotos.init();
     window.addEventListener( "nav" , ( event ) => {
       if ( event.detail.screen === "people" ) this.refresh();
       if ( event.detail.screen === "person" ) this.open( Nav.param );
@@ -81,6 +95,22 @@ const People = {
     ] } );
   },
 
+  async addPerson() {
+    const input = Dom.get( "people-add-name" );
+    const name = input.value.trim();
+    if ( !name ) return;
+    let detail;
+    try {
+      detail = await Api.post( "/api/people" , { name: name } );
+    } catch ( error ) {
+      App.showError( error.message );
+      return;
+    }
+    input.value = "";
+    Dom.toast( I18n.get( "people.added_person" ).replace( "{name}" , name ) , "ok" );
+    Nav.go( "/people/" + detail.person.id );
+  },
+
   async regroup() {
     try {
       const list = await Api.post( "/api/people/regroup" );
@@ -101,7 +131,7 @@ const People = {
     if ( !personId ) return;
     let detail;
     try {
-      [ detail , this.list ] = await Promise.all( [ Api.request( this.path( personId ) ) , Api.request( "/api/people" ) ] );
+      [ detail , this.list ] = await Promise.all( [ Api.request( this.path( personId ) + "?close=" + this.close ) , Api.request( "/api/people" ) ] );
     } catch ( error ) {
       App.showError( error.message );
       return;
@@ -129,9 +159,123 @@ const People = {
     Dom.text( Dom.get( "person-count" ) , I18n.get( "people.faces" ).replace( "{count}" , person.faces ).replace( "{photos}" , person.photos ) );
     Dom.get( "person-description" ).value = person.description;
     document.title = ( person.name || I18n.get( "people.unnamed" ) ) + " · " + I18n.get( "app.title" );
+    Dom.get( "person-match-by" ).value = person.match_by;
+    Dom.show( Dom.get( "person-empty" ) , detail.faces.length === 0 );
     this.paintMerge();
     this.paintBody();
+    this.paintMaybe();
     Dom.swap( Dom.get( "person-faces" ) , ...detail.faces.map( ( face ) => this.faceTile( face ) ) );
+  },
+
+  displayName() {
+    return this.person.person.name || I18n.get( "people.unnamed" );
+  },
+
+  async remove() {
+    const here = this.person.person;
+    if ( !await Dom.confirm( I18n.get( "people.delete_confirm" ).replace( "{name}" , this.displayName() ) ) ) return;
+    try {
+      await Api.post( this.path( here.id ) + "/delete" );
+    } catch ( error ) {
+      App.showError( error.message );
+      return;
+    }
+    Dom.toast( I18n.get( "people.deleted" ) , "ok" );
+    Nav.go( "/people" );
+  },
+
+  // --- teaching it ----------------------------------------------------------
+
+  addStatus( text ) {
+    Dom.text( Dom.get( "person-add-status" ) , text );
+  },
+
+  async upload( input ) {
+    const picked = Array.from( input.files || [] ).filter( ( file ) => !file.type || file.type.startsWith( "image/" ) );
+    input.value = "";
+    if ( !picked.length ) return;
+    const ids = [];
+    let reason = "";
+    for ( const file of picked ) {
+      const progress = ( sent , total ) => this.addStatus( I18n.get( "people.uploading" ).replace( "{name}" , file.name )
+        .replace( "{percent}" , String( total ? Math.floor( sent * 100 / total ) : 100 ) ) );
+      try {
+        progress( 0 , file.size );
+        const image = await PhotoImages.prepare( file , file.name , progress );
+        const photo = await Api.createPhoto( Object.assign( { title: PhotoImages.titleOf( file.name ) } , image ) );
+        ids.push( photo.id );
+      } catch ( error ) {
+        reason = error.message;
+      }
+    }
+    if ( reason ) App.showError( reason );
+    if ( ids.length ) await this.addPhotos( ids );
+    else this.addStatus( "" );
+  },
+
+  async addPhotos( photoIds ) {
+    const personId = this.person.person.id;
+    this.addStatus( I18n.get( "people.adding" ).replace( "{count}" , photoIds.length ) );
+    let reply;
+    try {
+      reply = await Api.post( this.path( personId ) + "/photos" , { photo_ids: photoIds } );
+    } catch ( error ) {
+      this.addStatus( "" );
+      App.showError( error.message );
+      return;
+    }
+    const parts = [ I18n.get( "people.add_result" ).replace( "{added}" , reply.added ) ];
+    if ( reply.already ) parts.push( I18n.get( "people.add_already" ).replace( "{count}" , reply.already ) );
+    if ( reply.none.length ) parts.push( I18n.get( "people.add_none" ).replace( "{count}" , reply.none.length ) );
+    this.addStatus( parts.join( " " ) );
+    this.show( reply.detail );
+    this.paintUnsure( reply.unsure );
+  },
+
+  // Photos with several faces where it could not tell: she clicks the one.
+  paintUnsure( unsure ) {
+    const rows = unsure.map( ( photo ) => {
+      const row = Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2 mb-2" } );
+      const buttons = photo.faces.map( ( face ) => Dom.el( "button" , {
+        class: "btn p-0 border-0",
+        attrs: { type: "button" },
+        children: [ this.face( face.id , "person-face-sm" ) ],
+        on: { click: async () => {
+          try {
+            await Api.post( "/api/faces/" + encodeURIComponent( face.id ) + "/move" , { person_id: this.person.person.id } );
+          } catch ( error ) {
+            App.showError( error.message );
+            return;
+          }
+          row.remove();
+          await this.open( this.person.person.id );
+        } },
+      } ) );
+      Dom.swap( row , Dom.el( "span" , { class: "small me-2" , text: I18n.get( "people.unsure" )
+        .replace( "{name}" , this.displayName() ).replace( "{title}" , photo.photo_title ) } ) , ...buttons );
+      return row;
+    } );
+    Dom.swap( Dom.get( "person-unsure" ) , ...rows );
+  },
+
+  paintMaybe() {
+    const detail = this.person;
+    Dom.get( "person-close" ).value = String( detail.close );
+    Dom.show( Dom.get( "person-maybe-box" ) , detail.faces.length > 0 );
+    Dom.text( Dom.get( "person-maybe-count" ) , I18n.get( "people.maybe_count" )
+      .replace( "{shown}" , detail.maybe.length ).replace( "{total}" , detail.maybe_total ) );
+    Dom.swap( Dom.get( "person-maybe" ) , ...detail.maybe.map( ( face ) => this.maybeTile( face ) ) );
+  },
+
+  maybeTile( face ) {
+    const answer = ( action ) => this.faceAction( face , action , { person_id: this.person.person.id } );
+    return Dom.el( "div" , { class: "person-tile-col" , children: [
+      Dom.el( "a" , { attrs: { href: "/photos/" + face.photo_id , title: face.photo_title + " · " + face.likeness.toFixed( 2 ) } , children: [ this.face( face.id , "w-100" ) ] } ),
+      Dom.el( "div" , { class: "d-flex gap-1 mt-1" , attrs: { "data-write": "" } , children: [
+        Dom.el( "button" , { class: "btn btn-sm btn-outline-success flex-grow-1 px-1" , text: I18n.get( "people.yes" ) , attrs: { type: "button" } , on: { click: () => answer( "move" ) } } ),
+        Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary px-2" , text: I18n.get( "people.no" ) , attrs: { type: "button" } , on: { click: () => answer( "not" ) } } ),
+      ] } ),
+    ] } );
   },
 
   async change( fields ) {
@@ -268,6 +412,71 @@ const People = {
       return;
     }
     await this.open( this.person.person.id );
+  },
+};
+
+// Picking which of her photos a person is in, many at once.
+const PersonPhotos = {
+  chosen: new Set(),
+
+  init() {
+    Dom.onPress( Dom.get( "person-pick-go" ) , () => this.go() );
+  },
+
+  modal() {
+    return bootstrap.Modal.getOrCreateInstance( Dom.get( "person-pick-modal" ) );
+  },
+
+  paintGo() {
+    const go = Dom.get( "person-pick-go" );
+    go.disabled = this.chosen.size === 0;
+    Dom.text( go , I18n.get( "people.pick_go" ).replace( "{count}" , this.chosen.size ) );
+  },
+
+  async open() {
+    this.chosen = new Set();
+    Dom.text( Dom.get( "person-pick-title" ) , I18n.get( "people.pick_title" ).replace( "{name}" , People.displayName() ) );
+    this.paintGo();
+    const status = Dom.get( "person-pick-status" );
+    const grid = Dom.get( "person-pick-grid" );
+    Dom.swap( grid );
+    Dom.text( status , I18n.get( "people.pick_loading" ) );
+    Dom.show( status , true );
+    this.modal().show();
+    let reply;
+    try {
+      reply = await Api.photos( 0 , { limit: 200 } );
+    } catch ( error ) {
+      Dom.text( status , error.message );
+      return;
+    }
+    const already = new Set( People.person.faces.map( ( face ) => face.photo_id ) );
+    const photos = reply.photos.filter( ( photo ) => !already.has( photo.id ) );
+    Dom.text( status , photos.length ? "" : I18n.get( "people.pick_none" ) );
+    Dom.show( status , !photos.length );
+    Dom.swap( grid , ...photos.map( ( photo ) => {
+      const button = Dom.el( "button" , {
+        class: "btn p-0 w-100 border border-3 border-transparent rounded overflow-hidden",
+        attrs: { type: "button" , title: photo.title , "aria-pressed": "false" },
+        children: [ Dom.el( "img" , { class: "w-100 d-block" , attrs: { src: Api.versionImagePath( photo.id , photo.current , "thumb" ) , alt: photo.title , loading: "lazy" } } ) ],
+        on: { click: () => {
+          const on = !this.chosen.has( photo.id );
+          if ( on ) this.chosen.add( photo.id ); else this.chosen.delete( photo.id );
+          button.classList.toggle( "border-primary" , on );
+          button.classList.toggle( "border-transparent" , !on );
+          button.setAttribute( "aria-pressed" , on ? "true" : "false" );
+          this.paintGo();
+        } },
+      } );
+      return Dom.el( "div" , { class: "col" , children: [ button ] } );
+    } ) );
+  },
+
+  async go() {
+    const ids = Array.from( this.chosen );
+    if ( !ids.length ) return;
+    this.modal().hide();
+    await People.addPhotos( ids );
   },
 };
 

@@ -281,6 +281,10 @@
             <div class="card-body">
               <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                 <h3 class="card-title mb-0 me-auto" data-i18n="people.heading"></h3>
+                <form id="people-add-form" class="d-flex gap-2" data-write>
+                  <input id="people-add-name" type="text" class="form-control form-control-sm" maxlength="80" required data-i18n-attr="placeholder:people.add_placeholder,aria-label:people.name_label" />
+                  <button type="submit" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-person-plus" aria-hidden="true"></i> <span data-i18n="people.add"></span></button>
+                </form>
                 <button id="people-regroup" type="button" class="btn btn-sm btn-outline-secondary" data-write data-i18n="people.regroup"></button>
               </div>
               <p id="people-status" class="text-body-secondary small" hidden></p>
@@ -309,7 +313,19 @@
                 <div class="d-flex gap-2" data-write>
                   <select id="person-merge" class="form-select form-select-sm" data-i18n-attr="aria-label:people.merge_label"></select>
                   <button id="person-merge-go" type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-i18n="people.merge"></button>
+                  <button id="person-delete" type="button" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="people.delete"></span></button>
                 </div>
+              </div>
+              <!-- Teaching it: photos she says they are in (people.js addPhotos). -->
+              <div class="border rounded p-3 mb-3" data-write>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <span class="fw-semibold me-2" data-i18n="people.add_photos"></span>
+                  <label class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-upload" aria-hidden="true"></i> <span data-i18n="people.upload"></span><input id="person-upload" type="file" accept="image/*" multiple class="d-none" /></label>
+                  <button id="person-pick" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-images" aria-hidden="true"></i> <span data-i18n="people.pick"></span></button>
+                  <span id="person-add-status" class="small text-body-secondary"></span>
+                </div>
+                <p id="person-empty" class="small text-body-secondary mt-2 mb-0" data-i18n="people.empty" hidden></p>
+                <div id="person-unsure" class="mt-2"></div>
               </div>
               <div class="row g-3">
                 <div class="col-lg-6">
@@ -319,12 +335,28 @@
                     <button id="person-description-save" type="button" class="btn btn-sm btn-primary" data-i18n="ui.save"></button>
                   </div>
                   <p class="form-text" data-i18n="people.description_hint"></p>
+                  <label for="person-match-by" class="form-label" data-i18n="people.match_by_label"></label>
+                  <select id="person-match-by" class="form-select form-select-sm w-auto" data-write>
+                    <option value="centre" data-i18n="people.match_centre"></option>
+                    <option value="closest" data-i18n="people.match_closest"></option>
+                  </select>
+                  <p class="form-text" data-i18n="people.match_by_hint"></p>
                 </div>
                 <div class="col-lg-6">
                   <div class="form-label" data-i18n="people.body_label"></div>
                   <div id="person-body" class="d-flex flex-wrap gap-2"></div>
                   <p class="form-text" data-i18n="people.body_hint"></p>
                 </div>
+              </div>
+              <div id="person-maybe-box" hidden>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                  <h4 class="h6 mb-0" data-i18n="people.maybe_heading"></h4>
+                  <label for="person-close" class="small text-body-secondary mb-0" data-i18n="people.close_label"></label>
+                  <input id="person-close" type="range" class="form-range w-auto" min="0.2" max="0.42" step="0.02" value="0.3" />
+                  <span id="person-maybe-count" class="small text-body-secondary"></span>
+                </div>
+                <p class="text-body-secondary small mt-1" data-i18n="people.maybe_hint"></p>
+                <div id="person-maybe" class="d-flex flex-wrap gap-3"></div>
               </div>
               <h4 class="h6 mt-3" data-i18n="people.faces_heading"></h4>
               <p class="text-body-secondary small" data-i18n="people.faces_hint"></p>
@@ -1738,6 +1770,26 @@
             <span id="insert-status" class="small text-body-secondary"></span>
           </div>
           <div id="insert-grid" class="row row-cols-3 row-cols-md-4 g-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Picking photos a person is in: see people.js PersonPhotos. -->
+  <div id="person-pick-modal" class="modal fade" tabindex="-1" aria-labelledby="person-pick-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="person-pick-title" class="modal-title fs-5"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
+        </div>
+        <div class="modal-body">
+          <p id="person-pick-status" class="small text-body-secondary"></p>
+          <div id="person-pick-grid" class="row row-cols-3 row-cols-md-5 row-cols-xl-6 g-2"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="ui.cancel"></button>
+          <button id="person-pick-go" type="button" class="btn btn-primary" disabled></button>
         </div>
       </div>
     </div>

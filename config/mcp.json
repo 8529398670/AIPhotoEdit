@@ -2101,6 +2101,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Say a face is not someone"
+      },
+      "description": "The face is not this person: it never joins them and stops showing in their maybe.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "face_id": {
+            "description": "A face's id, from people_get or photos_faces.",
+            "type": "string"
+          },
+          "person_id": {
+            "description": "Who it is not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "face_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "faces_not",
+      "route": "POST /api/faces/{face_id}/not",
+      "title": "Say a face is not someone"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Say a face is someone else"
       },
       "description": "Takes the face away from who it is grouped with, as a new unnamed person of its own.",
@@ -2602,6 +2633,42 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Add photos of someone"
+      },
+      "description": "They are in these photos: each is scanned now if it has not been, and the face that is them moves to them and stays there. A photo with one face takes that face; with several, the one most like them when that is clear, else it comes back in unsure to pick from.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "type": "string"
+          },
+          "photo_ids": {
+            "description": "Photos they are in, from GET /api/photos (photos_list).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_id",
+          "photo_ids"
+        ],
+        "type": "object"
+      },
+      "name": "people_add_photos",
+      "route": "POST /api/people/{person_id}/photos",
+      "title": "Add photos of someone"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Name someone new"
       },
       "description": "A new named person, optionally starting from one face (which moves to them).",
@@ -2631,15 +2698,48 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a person"
+      },
+      "description": "The person goes. Their faces are grouped again like any you have not placed, so they may come back as a suggestion. Photos are not touched.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "name": "people_delete",
+      "route": "POST /api/people/{person_id}/delete",
+      "title": "Delete a person"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
         "title": "A person"
       },
-      "description": "One person and every face grouped as them, best first.",
+      "description": "One person, every face grouped as them (best first), and faces in your other photos that may be them (maybe).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "close": {
+            "default": 0.3,
+            "description": "How alike a face must be to show in maybe; lower finds more, and more that are not them.",
+            "maximum": 0.9,
+            "minimum": 0.1,
+            "type": "number"
+          },
           "person_id": {
             "description": "A person's id, from GET /api/people (people_list).",
             "type": "string"
@@ -2775,6 +2875,17 @@
             "description": "Hide this suggestion (unnamed people only).",
             "type": [
               "boolean",
+              "null"
+            ]
+          },
+          "match_by": {
+            "description": "centre: compare faces with their average face (steady); closest: with whichever of their faces is most alike (for someone whose look changes a lot, like a child over the years).",
+            "enum": [
+              "centre",
+              "closest"
+            ],
+            "type": [
+              "string",
               "null"
             ]
           },

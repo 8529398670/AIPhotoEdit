@@ -4,14 +4,15 @@ your own: your faces, your people, your photos.
 """
 from __future__ import annotations
 
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from msgspec import Meta
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.apidocs import PATH, Reply, route
+from app.apidocs import PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
+from app.core import faces as face_engine
 from app.core.security import actor_from
 from app.models import people as models
 from app.models import photos as photo_models
@@ -33,6 +34,7 @@ class FaceRow(Reply):
     pinned: Annotated[bool, Meta(description="You put it with this person yourself.")]
     ignored: Annotated[bool, Meta(description="You said it is not worth keeping.")]
     ref: Annotated[bool, Meta(description="One of the faces sent as this person's likeness.")]
+    likeness: Annotated[float, Meta(description="In Maybe them: how much it looks like the person (about 0.4 and up is them).")] = 0.0
 
 
 class PersonRow(Reply):
@@ -48,6 +50,7 @@ class PersonRow(Reply):
     body: Annotated[InputRef | None, Meta(description="A full-body shot of them, if picked.")] = None
     body_shot: Annotated[InputRef | None, Meta(description="The photo to add them from: the full-body shot, else the one where their face is biggest.")] = None
     hidden: bool = False
+    match_by: Annotated[str, Meta(description="centre: faces are compared with their average face; closest: with whichever of their faces is most alike.")] = "centre"
 
 
 class PeopleReply(Reply):
@@ -63,6 +66,9 @@ class PersonReply(Reply):
     api_name: ClassVar[str] = "PersonDetail"
     person: PersonRow
     faces: Annotated[list[FaceRow], Meta(description="Their faces, best first.")]
+    maybe: Annotated[list[FaceRow], Meta(description="Faces in your other photos that may be them, most alike first.")] = []
+    maybe_total: Annotated[int, Meta(description="How many faces are at least close alike, of which maybe is the first few.")] = 0
+    close: Annotated[float, Meta(description="How alike a face had to be for maybe.")] = models.MAYBE_CLOSE
 
 
 class PhotoFacesReply(Reply):
@@ -98,7 +104,7 @@ def _person_row(person: models.Person, faces: list[models.FaceRecord]) -> Person
         id=person.id, name=person.name, description=person.description, faces=len(kept),
         photos=len({face.photo_id for face in kept}), cover=refs[0].id if refs else "",
         refs=[face.id for face in refs], picked=[face_id for face_id in person.refs if any(face.id == face_id for face in kept)],
-        body=body, body_shot=body or _biggest(kept), hidden=person.hidden,
+        body=body, body_shot=body or _biggest(kept), hidden=person.hidden, match_by=person.match_by,
     )
 
 
@@ -159,28 +165,43 @@ class PersonPath(RequestType):
     person_id: Annotated[str, PATH, Meta(description="A person's id, from GET /api/people (people_list).")]
 
 
-def _detail(request: Request, person_id: str) -> PersonReply:
+def _detail(request: Request, person_id: str, close: float = models.MAYBE_CLOSE) -> PersonReply:
     store = get_store(request)
+    user_id = actor_from(request).user.id
     try:
-        person = models.mine(store, actor_from(request).user.id, person_id)
+        person = models.mine(store, user_id, person_id)
+        faces, _, photos = _faces_and_people(request)
+        maybe, total = models.maybe_of(store, user_id, person.id, close, set(photos))
     except models.PeopleError as error:
         raise _refusal(error) from None
-    faces, _, photos = _faces_and_people(request)
     theirs = [face for face in faces if face.person_id == person.id]
     row = _person_row(person, theirs)
     refs = set(row.refs)
     theirs.sort(key=lambda face: (face.ignored, face.id not in refs, -face.quality))
-    return PersonReply(person=row, faces=[_face_row(face, photos, refs) for face in theirs])
+    maybe_rows = []
+    for face, value in maybe:
+        each = _face_row(face, photos, set())
+        each.likeness = value
+        maybe_rows.append(each)
+    return PersonReply(
+        person=row, faces=[_face_row(face, photos, refs) for face in theirs],
+        maybe=maybe_rows, maybe_total=total, close=close,
+    )
+
+
+class PersonQuery(PersonPath):
+    close: Annotated[float, QUERY, Meta(ge=0.1, le=0.9, description="How alike a face must be to show in maybe; lower finds more, and more that are not them.")] = models.MAYBE_CLOSE
 
 
 @route(
     "GET /api/people/{person_id}", summary="A person",
     tag="People", feature="files",
-    description="One person and every face grouped as them, best first.",
+    description="One person, every face grouped as them (best first), and faces in your other photos that "
+    "may be them (maybe).",
     mcp="people_get", read_only=True, enabled=files_on,
 )
-async def get_person(request: Request, body: PersonPath) -> PersonReply:
-    return await run(_detail, request, body.person_id)
+async def get_person(request: Request, body: PersonQuery) -> PersonReply:
+    return await run(_detail, request, body.person_id, body.close)
 
 
 class NewPerson(RequestType):
@@ -218,6 +239,7 @@ class PersonChange(PersonPath):
     body: Annotated[InputRef | None, Meta(description="A full-body shot: a version of one of your photos.")] = None
     clear_body: Annotated[bool, Meta(description="Forget the full-body shot.")] = False
     hidden: Annotated[bool | None, Meta(description="Hide this suggestion (unnamed people only).")] = None
+    match_by: Annotated[Literal["centre", "closest"] | None, Meta(description="centre: compare faces with their average face (steady); closest: with whichever of their faces is most alike (for someone whose look changes a lot, like a child over the years).")] = None
 
 
 @route(
@@ -245,6 +267,8 @@ async def update_person(request: Request, body: PersonChange) -> PersonReply:
                 models.set_body(store, user_id, body.person_id, None)
             if body.hidden is not None:
                 models.set_hidden(store, user_id, body.person_id, body.hidden)
+            if body.match_by is not None:
+                models.set_match_by(store, user_id, body.person_id, body.match_by)
         except models.PeopleError as error:
             raise _refusal(error) from None
         return _detail(request, body.person_id)
@@ -270,6 +294,95 @@ async def merge_people(request: Request, body: Merge) -> PersonReply:
         except models.PeopleError as error:
             raise _refusal(error) from None
         return _detail(request, body.person_id)
+
+    return await run(work)
+
+
+class AddPhotos(PersonPath):
+    photo_ids: Annotated[list[str], Meta(min_length=1, max_length=100, description="Photos they are in, from GET /api/photos (photos_list).")]
+
+
+class UnsurePhoto(Reply):
+    api_name: ClassVar[str] = "UnsurePhoto"
+    photo_id: str
+    photo_title: str
+    faces: Annotated[list[FaceRow], Meta(description="The faces in it, left to right: say which is them with faces_move.")]
+
+
+class AddPhotosReply(Reply):
+    api_name: ClassVar[str] = "AddedPhotos"
+    detail: PersonReply
+    added: Annotated[int, Meta(description="Photos where their face was found and moved to them.")]
+    already: Annotated[int, Meta(description="Photos they were already in.")]
+    unsure: Annotated[list[UnsurePhoto], Meta(description="Photos with several faces where it is not clear which is them.")]
+    none: Annotated[list[str], Meta(description="Photo ids where no face was found.")]
+
+
+@route(
+    "POST /api/people/{person_id}/photos", summary="Add photos of someone",
+    tag="People", feature="files",
+    description="They are in these photos: each is scanned now if it has not been, and the face that is them "
+    "moves to them and stays there. A photo with one face takes that face; with several, the one most like "
+    "them when that is clear, else it comes back in unsure to pick from.",
+    mcp="people_add_photos", enabled=files_on,
+)
+async def add_photos(request: Request, body: AddPhotos) -> AddPhotosReply:
+    def work() -> AddPhotosReply:
+        store = get_store(request)
+        user_id = actor_from(request).user.id
+        queue = request.app.state.faces
+        try:
+            models.mine(store, user_id, body.person_id)
+        except models.PeopleError as error:
+            raise _refusal(error) from None
+        photos = []
+        for photo_id in dict.fromkeys(body.photo_ids):
+            photo = photo_models.get_photo(store, photo_id)
+            if photo is None or photo.deleted or photo.user_id != user_id:
+                raise Refused(404, str(photo_models.NoSuchPhotoError()))
+            photos.append(photo)
+        claims = []
+        for photo in photos:
+            try:
+                queue.scan_now(photo)
+            except face_engine.FacesOff as error:
+                raise Refused(409, str(error)) from None
+            with queue.lock:
+                try:
+                    claims.append(models.claim_photo(store, user_id, body.person_id, photo.id))
+                except models.PeopleError as error:
+                    raise _refusal(error) from None
+        titles = {photo.id: photo for photo in photos}
+        return AddPhotosReply(
+            detail=_detail(request, body.person_id),
+            added=sum(1 for claim in claims if claim.outcome == "added"),
+            already=sum(1 for claim in claims if claim.outcome == "already"),
+            unsure=[
+                UnsurePhoto(photo_id=claim.photo_id, photo_title=titles[claim.photo_id].title,
+                            faces=[_face_row(face, titles, set()) for face in claim.faces])
+                for claim in claims if claim.outcome == "unsure"
+            ],
+            none=[claim.photo_id for claim in claims if claim.outcome == "none"],
+        )
+
+    return await run(work)
+
+
+@route(
+    "POST /api/people/{person_id}/delete", summary="Delete a person",
+    tag="People", feature="files",
+    description="The person goes. Their faces are grouped again like any you have not placed, so they may "
+    "come back as a suggestion. Photos are not touched.",
+    mcp="people_delete", destructive=True, enabled=files_on,
+)
+async def delete_person(request: Request, body: PersonPath) -> PeopleReply:
+    def work() -> PeopleReply:
+        try:
+            with request.app.state.faces.lock:
+                models.delete_person(get_store(request), actor_from(request).user.id, body.person_id)
+        except models.PeopleError as error:
+            raise _refusal(error) from None
+        return _list(request)
 
     return await run(work)
 
@@ -309,6 +422,28 @@ async def move_face(request: Request, body: MoveFace) -> PersonReply:
         try:
             with request.app.state.faces.lock:
                 models.move_face(get_store(request), actor_from(request).user.id, body.face_id, body.person_id)
+        except models.PeopleError as error:
+            raise _refusal(error) from None
+        return _detail(request, body.person_id)
+
+    return await run(work)
+
+
+class NotThem(FacePath):
+    person_id: Annotated[str, Meta(description="Who it is not.")]
+
+
+@route(
+    "POST /api/faces/{face_id}/not", summary="Say a face is not someone",
+    tag="People", feature="files",
+    description="The face is not this person: it never joins them and stops showing in their maybe.",
+    mcp="faces_not", enabled=files_on,
+)
+async def not_them(request: Request, body: NotThem) -> PersonReply:
+    def work() -> PersonReply:
+        try:
+            with request.app.state.faces.lock:
+                models.not_them(get_store(request), actor_from(request).user.id, body.face_id, body.person_id)
         except models.PeopleError as error:
             raise _refusal(error) from None
         return _detail(request, body.person_id)

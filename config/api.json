@@ -156,6 +156,43 @@
         ],
         "type": "object"
       },
+      "AddedPhotos": {
+        "properties": {
+          "added": {
+            "description": "Photos where their face was found and moved to them.",
+            "type": "integer"
+          },
+          "already": {
+            "description": "Photos they were already in.",
+            "type": "integer"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/PersonDetail"
+          },
+          "none": {
+            "description": "Photo ids where no face was found.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unsure": {
+            "description": "Photos with several faces where it is not clear which is them.",
+            "items": {
+              "$ref": "#/components/schemas/UnsurePhoto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "already",
+          "detail",
+          "none",
+          "unsure"
+        ],
+        "type": "object"
+      },
       "AiAllowance": {
         "properties": {
           "left": {
@@ -911,6 +948,10 @@
           "ignored": {
             "description": "You said it is not worth keeping.",
             "type": "boolean"
+          },
+          "likeness": {
+            "description": "In Maybe them: how much it looks like the person (about 0.4 and up is them).",
+            "type": "number"
           },
           "person_id": {
             "type": "string"
@@ -1801,6 +1842,11 @@
           "id": {
             "type": "string"
           },
+          "match_by": {
+            "default": "centre",
+            "description": "centre: faces are compared with their average face; closest: with whichever of their faces is most alike.",
+            "type": "string"
+          },
           "name": {
             "description": "Empty for someone not named yet.",
             "type": "string"
@@ -1837,12 +1883,28 @@
       },
       "PersonDetail": {
         "properties": {
+          "close": {
+            "default": 0.3,
+            "description": "How alike a face had to be for maybe.",
+            "type": "number"
+          },
           "faces": {
             "description": "Their faces, best first.",
             "items": {
               "$ref": "#/components/schemas/Face"
             },
             "type": "array"
+          },
+          "maybe": {
+            "description": "Faces in your other photos that may be them, most alike first.",
+            "items": {
+              "$ref": "#/components/schemas/Face"
+            },
+            "type": "array"
+          },
+          "maybe_total": {
+            "description": "How many faces are at least close alike, of which maybe is the first few.",
+            "type": "integer"
           },
           "person": {
             "$ref": "#/components/schemas/Person"
@@ -2832,6 +2894,29 @@
           "mode",
           "name",
           "second"
+        ],
+        "type": "object"
+      },
+      "UnsurePhoto": {
+        "properties": {
+          "faces": {
+            "description": "The faces in it, left to right: say which is them with faces_move.",
+            "items": {
+              "$ref": "#/components/schemas/Face"
+            },
+            "type": "array"
+          },
+          "photo_id": {
+            "type": "string"
+          },
+          "photo_title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "faces",
+          "photo_id",
+          "photo_title"
         ],
         "type": "object"
       },
@@ -10548,6 +10633,90 @@
       },
       "x-feature": "files"
     },
+    "/api/faces/{face_id}/not": {
+      "post": {
+        "description": "The face is not this person: it never joins them and stops showing in their maybe.",
+        "operationId": "post_api_faces_face_id_not",
+        "parameters": [
+          {
+            "description": "A face's id, from people_get or photos_faces.",
+            "in": "path",
+            "name": "face_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "person_id": {
+                    "description": "Who it is not.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "person_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say a face is not someone",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
     "/api/faces/{face_id}/split": {
       "post": {
         "description": "Takes the face away from who it is grouped with, as a new unnamed person of its own.",
@@ -16835,7 +17004,7 @@
     },
     "/api/people/{person_id}": {
       "get": {
-        "description": "One person and every face grouped as them, best first.",
+        "description": "One person, every face grouped as them (best first), and faces in your other photos that may be them (maybe).",
         "operationId": "get_api_people_person_id",
         "parameters": [
           {
@@ -16845,6 +17014,17 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "How alike a face must be to show in maybe; lower finds more, and more that are not them.",
+            "in": "query",
+            "name": "close",
+            "schema": {
+              "default": 0.3,
+              "maximum": 0.9,
+              "minimum": 0.1,
+              "type": "number"
             }
           }
         ],
@@ -16941,6 +17121,17 @@
                       "null"
                     ]
                   },
+                  "match_by": {
+                    "description": "centre: compare faces with their average face (steady); closest: with whichever of their faces is most alike (for someone whose look changes a lot, like a child over the years).",
+                    "enum": [
+                      "centre",
+                      "closest"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "name": {
                     "description": "Their name; empty to un-name.",
                     "type": [
@@ -17008,6 +17199,83 @@
           }
         ],
         "summary": "Change a person",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/people/{person_id}/delete": {
+      "post": {
+        "description": "The person goes. Their faces are grouped again like any you have not placed, so they may come back as a suggestion. Photos are not touched.",
+        "operationId": "post_api_people_person_id_delete",
+        "parameters": [
+          {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a person",
         "tags": [
           "People"
         ]
@@ -17092,6 +17360,95 @@
           }
         ],
         "summary": "Merge two people",
+        "tags": [
+          "People"
+        ]
+      },
+      "x-feature": "files"
+    },
+    "/api/people/{person_id}/photos": {
+      "post": {
+        "description": "They are in these photos: each is scanned now if it has not been, and the face that is them moves to them and stays there. A photo with one face takes that face; with several, the one most like them when that is clear, else it comes back in unsure to pick from.",
+        "operationId": "post_api_people_person_id_photos",
+        "parameters": [
+          {
+            "description": "A person's id, from GET /api/people (people_list).",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "photo_ids": {
+                    "description": "Photos they are in, from GET /api/photos (photos_list).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "photo_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedPhotos"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Add photos of someone",
         "tags": [
           "People"
         ]

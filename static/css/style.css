@@ -921,3 +921,6 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   color: #fff;
   background: rgba(0, 0, 0, 0.6);
 }
+
+/* A picked photo tile keeps its size: the border is there, unseen, until picked. */
+.border-transparent { border-color: transparent !important; }

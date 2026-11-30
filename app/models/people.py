@@ -37,6 +37,18 @@ REFS_MAX = 5
 NAME_MAX = 80
 DESCRIPTION_MAX = 600
 SUGGEST_MIN = 1
+# How a face is compared with a person: with their average face ("centre",
+# steady, the default), or with whichever of their faces it is most like
+# ("closest", for someone whose look changes a lot, such as a child over the
+# years: each age gets matched by its own photos).
+MATCH_BY = ("centre", "closest")
+# Adding a photo to a person picks the face in it most like them only when
+# it is at least this like them and clearly ahead of the next face.
+CLAIM_MIN = 0.25
+CLAIM_LEAD = 0.08
+# The Maybe them list: how alike by default, and at most how many.
+MAYBE_CLOSE = 0.30
+MAYBE_MAX = 24
 
 
 class PeopleError(Exception):
@@ -112,13 +124,14 @@ class Person:
     description: str = ""
     # She dismissed this suggestion: kept so its faces stay out of the way.
     hidden: bool = False
+    match_by: str = "centre"  # one of MATCH_BY
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
 
     def to_record(self) -> Record:
         return {
             "id": self.id, "user_id": self.user_id, "name": self.name, "refs": self.refs, "body": self.body,
-            "description": self.description, "hidden": self.hidden,
+            "description": self.description, "hidden": self.hidden, "match_by": self.match_by,
             "created_at": to_iso(self.created_at), "updated_at": to_iso(self.updated_at),
         }
 
@@ -127,6 +140,7 @@ class Person:
         return cls(
             id=record["id"], user_id=record["user_id"], name=record.get("name", ""), refs=list(record.get("refs") or []),
             body=record.get("body"), description=record.get("description", ""), hidden=record.get("hidden", False),
+            match_by=record.get("match_by", "centre"),
             created_at=from_iso(record["created_at"]), updated_at=from_iso(record["updated_at"]),
         )
 
@@ -179,6 +193,20 @@ def centre(faces: list[FaceRecord]) -> np.ndarray | None:
     return mean / norm if norm else None
 
 
+def score(group: list[FaceRecord], match_by: str, embedding: np.ndarray, middle: np.ndarray | None = None) -> float:
+    """How much a face looks like a person, by their match_by: cosine with
+    their average face, or with the one of their faces it is most like.
+    0 when they have no faces. Ignored faces do not count."""
+    kept = [face for face in group if not face.ignored]
+    if not kept:
+        return 0.0
+    if match_by == "closest":
+        return float(max(np.dot(face.embedding, embedding) for face in kept))
+    if middle is None:
+        middle = centre(kept)
+    return 0.0 if middle is None else float(np.dot(embedding, middle))
+
+
 def refs_of(person: Person, faces: list[FaceRecord], limit: int = REFS_MAX) -> list[FaceRecord]:
     """The faces to send as this person's likeness: the ones she picked, then
     the best by quality, at most one per photo."""
@@ -203,16 +231,17 @@ def scanned(store: Store, photo_id: str) -> str:
 # --- grouping ----------------------------------------------------------------
 
 
-def _best_person(face: FaceRecord, members: dict[str, list[FaceRecord]], centres: dict[str, np.ndarray], hidden: set[str]) -> str:
+def _best_person(face: FaceRecord, members: dict[str, list[FaceRecord]], centres: dict[str, np.ndarray], hidden: set[str], closest: set[str] = frozenset()) -> str:  # type: ignore[assignment]
+    """closest: the people matched by their closest face, not their average."""
     best, best_score = "", MATCH
     for person_id, middle in centres.items():
         if person_id in face.not_people or person_id in hidden:
             continue
         if any(other.photo_id == face.photo_id and other.id != face.id for other in members[person_id]):
             continue
-        score = float(np.dot(face.embedding, middle))
-        if score >= best_score:
-            best, best_score = person_id, score
+        value = score(members[person_id], "closest" if person_id in closest else "centre", face.embedding, middle)
+        if value >= best_score:
+            best, best_score = person_id, value
     return best
 
 
@@ -234,6 +263,7 @@ def add_faces(store: Store, user_id: int, photo_id: str, version_id: str, found:
                 members[face.person_id].append(face)
         centres = {person_id: middle for person_id, group in members.items() if (middle := centre(group)) is not None}
         hidden = {person_id for person_id, person in people.items() if person.hidden}
+        closest = {person_id for person_id, person in people.items() if person.match_by == "closest"}
         added: list[FaceRecord] = []
         for each in found:
             face = FaceRecord(
@@ -242,7 +272,7 @@ def add_faces(store: Store, user_id: int, photo_id: str, version_id: str, found:
                 quality=float(each.get("quality", 0)), embedding=np.asarray(each["embedding"], dtype=np.float32),
                 crop=each.get("crop", b""), smile=float(each.get("smile", -1.0)), created_at=now,
             )
-            person_id = _best_person(face, members, centres, hidden)
+            person_id = _best_person(face, members, centres, hidden, closest)
             if not person_id:
                 person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now)
                 transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
@@ -453,9 +483,10 @@ def regroup(store: Store, user_id: int) -> int:
             transaction.delete(BUCKET_PEOPLE, person_id)
         centres = {person_id: middle for person_id, group in members.items() if (middle := centre([f for f in group if not f.ignored])) is not None}
         hidden = {person_id for person_id, person in people.items() if person.hidden}
+        closest = {person_id for person_id, person in people.items() if person.match_by == "closest"}
         now = utc_now()
         for face in sorted(loose, key=lambda each: -each.quality):
-            person_id = _best_person(face, members, centres, hidden)
+            person_id = _best_person(face, members, centres, hidden, closest)
             if not person_id:
                 person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now)
                 transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
@@ -473,25 +504,134 @@ def regroup(store: Store, user_id: int) -> int:
 
 
 def likeness(store: Store, person_id: str, embedding: np.ndarray) -> float:
-    """How much a face looks like this person: cosine with their average
-    face, about 0.4 and up for the same person. 0 when they have no faces."""
-    faces = [FaceRecord.from_record(record) for _, record in store.all(BUCKET_FACES) if record["person_id"] == person_id and not record.get("ignored")]
-    middle = centre(faces)
-    return 0.0 if middle is None else round(float(np.dot(embedding, middle)), 3)
+    """How much a face looks like this person (score), about 0.4 and up for
+    the same person. 0 when they have no faces."""
+    person = get_person(store, person_id)
+    faces = [FaceRecord.from_record(record) for _, record in store.all(BUCKET_FACES) if record["person_id"] == person_id]
+    return round(score(faces, person.match_by if person else "centre", embedding), 3)
 
 
 def who_is(store: Store, user_id: int, embedding: np.ndarray) -> tuple[str, float]:
     """The person a face most looks like, and how much, or ("", 0)."""
-    faces = [face for face in faces_of_user(store, user_id) if not face.ignored and face.person_id]
+    modes = {person.id: person.match_by for person in people_of_user(store, user_id)}
     groups: dict[str, list[FaceRecord]] = {}
-    for face in faces:
-        groups.setdefault(face.person_id, []).append(face)
-    best, score = "", 0.0
+    for face in faces_of_user(store, user_id):
+        if face.person_id in modes:
+            groups.setdefault(face.person_id, []).append(face)
+    best, best_score = "", 0.0
     for person_id, group in groups.items():
-        middle = centre(group)
-        if middle is None:
+        value = score(group, modes[person_id], embedding)
+        if value > best_score:
+            best, best_score = person_id, value
+    return (best, round(best_score, 3)) if best_score >= MATCH else ("", round(best_score, 3))
+
+
+# --- teaching it -------------------------------------------------------------
+
+
+def set_match_by(store: Store, user_id: int, person_id: str, match_by: str) -> Person:
+    if match_by not in MATCH_BY:
+        raise PeopleError("match by centre or closest")
+    return _change_person(store, user_id, person_id, lambda person: setattr(person, "match_by", match_by))
+
+
+@dataclass
+class Claim:
+    """What adding one photo to a person did. outcome: "added" (face moved to
+    them), "already" (they were already in it), "unsure" (several faces, pick
+    one: faces), "none" (no face found)."""
+    photo_id: str
+    outcome: str
+    face: FaceRecord | None = None
+    faces: list[FaceRecord] = field(default_factory=list)
+
+
+def claim_photo(store: Store, user_id: int, person_id: str, photo_id: str) -> Claim:
+    """She says this person is in this (scanned) photo: the face that is them
+    moves to them, when it is clear which one. The caller holds the face
+    queue's lock."""
+    person = mine(store, user_id, person_id)
+    here = [face for face in faces_of_photo(store, photo_id) if face.user_id == user_id and not face.ignored]
+    for face in here:
+        if face.person_id == person.id:
+            return Claim(photo_id, "already", face=face)
+    if not here:
+        return Claim(photo_id, "none")
+    # Faces she placed with someone else are theirs, unless nothing else is left.
+    free = [face for face in here if not (face.pinned and face.person_id)] or here
+    if len(free) == 1:
+        return Claim(photo_id, "added", face=move_face(store, user_id, free[0].id, person.id))
+    theirs = [face for face in faces_of_user(store, user_id) if face.person_id == person.id]
+    if theirs:
+        ranked = sorted(((score(theirs, person.match_by, face.embedding), face) for face in free), key=lambda pair: -pair[0])
+        best, face = ranked[0]
+        runner_up = ranked[1][0] if len(ranked) > 1 else -1.0
+        if best >= CLAIM_MIN and best - runner_up >= CLAIM_LEAD:
+            return Claim(photo_id, "added", face=move_face(store, user_id, face.id, person.id))
+    return Claim(photo_id, "unsure", faces=sorted(here, key=lambda each: each.box["x"]))
+
+
+def not_them(store: Store, user_id: int, face_id: str, person_id: str) -> FaceRecord:
+    """She says this face is not this person: it never joins them again."""
+    my_face(store, user_id, face_id)
+    mine(store, user_id, person_id)
+
+    def apply(record: Record) -> None:
+        not_people = list(record.get("not_people") or [])
+        if person_id not in not_people:
+            not_people.append(person_id)
+        record["not_people"] = not_people
+
+    record = store.update_value(BUCKET_FACES, face_id, apply)
+    if record is None:
+        raise NoSuchFaceError()
+    return FaceRecord.from_record(record)
+
+
+def maybe_of(store: Store, user_id: int, person_id: str, close: float, live: set[str]) -> tuple[list[tuple[FaceRecord, float]], int]:
+    """Faces in her other photos that may be this person, most alike first:
+    not with them, not placed with someone else by her, not said to be not
+    them, in a photo they are not already in, and at least close alike.
+    live: the photo ids still there. Answers at most MAYBE_MAX of them and
+    how many there are in all."""
+    person = mine(store, user_id, person_id)
+    faces = [face for face in faces_of_user(store, user_id) if face.photo_id in live]
+    theirs = [face for face in faces if face.person_id == person.id]
+    if not [face for face in theirs if not face.ignored]:
+        return [], 0
+    middle = centre([face for face in theirs if not face.ignored])
+    their_photos = {face.photo_id for face in theirs}
+    found = []
+    for face in faces:
+        if face.person_id == person.id or face.ignored or face.photo_id in their_photos:
             continue
-        value = float(np.dot(embedding, middle))
-        if value > score:
-            best, score = person_id, value
-    return (best, round(score, 3)) if score >= MATCH else ("", round(score, 3))
+        if face.pinned and face.person_id or person.id in face.not_people:
+            continue
+        value = score(theirs, person.match_by, face.embedding, middle)
+        if value >= close:
+            found.append((face, round(value, 3)))
+    found.sort(key=lambda pair: -pair[1])
+    return found[:MAYBE_MAX], len(found)
+
+
+def delete_person(store: Store, user_id: int, person_id: str) -> int:
+    """The person goes; their faces go back to being grouped like any face she
+    has not placed (regroup). Photos are not touched. Answers how many people
+    there are after."""
+    mine(store, user_id, person_id)
+    with store.transaction() as transaction:
+        for key, record in transaction.all(BUCKET_FACES):
+            if record["user_id"] != user_id:
+                continue
+            changed = False
+            if record.get("person_id") == person_id:
+                record["person_id"] = ""
+                record["pinned"] = False
+                changed = True
+            if person_id in (record.get("not_people") or []):
+                record["not_people"] = [each for each in record["not_people"] if each != person_id]
+                changed = True
+            if changed:
+                transaction.put(BUCKET_FACES, key, record)
+        transaction.delete(BUCKET_PEOPLE, person_id)
+    return regroup(store, user_id)

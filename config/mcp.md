@@ -56,6 +56,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`edits_get`](#edits_get) | [`GET /api/edits/{edit_id}`](api.md#get-apieditsedit_id) | any key | An AI edit's progress |
 | [`faces_ignore`](#faces_ignore) | [`POST /api/faces/{face_id}/ignore`](api.md#post-apifacesface_idignore) | any key | Leave a face out |
 | [`faces_move`](#faces_move) | [`POST /api/faces/{face_id}/move`](api.md#post-apifacesface_idmove) | any key | Say who a face is |
+| [`faces_not`](#faces_not) | [`POST /api/faces/{face_id}/not`](api.md#post-apifacesface_idnot) | any key | Say a face is not someone |
 | [`faces_split`](#faces_split) | [`POST /api/faces/{face_id}/split`](api.md#post-apifacesface_idsplit) | any key | Say a face is someone else |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
 | [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
@@ -71,7 +72,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`people_add_photos`](#people_add_photos) | [`POST /api/people/{person_id}/photos`](api.md#post-apipeopleperson_idphotos) | any key | Add photos of someone |
 | [`people_create`](#people_create) | [`POST /api/people`](api.md#post-apipeople) | any key | Name someone new |
+| [`people_delete`](#people_delete) | [`POST /api/people/{person_id}/delete`](api.md#post-apipeopleperson_iddelete) | any key | Delete a person |
 | [`people_get`](#people_get) | [`GET /api/people/{person_id}`](api.md#get-apipeopleperson_id) | any key | A person |
 | [`people_list`](#people_list) | [`GET /api/people`](api.md#get-apipeople) | any key | People |
 | [`people_merge`](#people_merge) | [`POST /api/people/{person_id}/merge`](api.md#post-apipeopleperson_idmerge) | any key | Merge two people |
@@ -921,6 +924,23 @@ Moves the face to that person and keeps it there; the person it was with is reme
 | `face_id` | string | yes |  | A face's id, from people_get or photos_faces. |
 | `person_id` | string | yes |  | Who it really is. |
 
+## faces_not
+
+The face is not this person: it never joins them and stops showing in their maybe.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/faces/{face_id}/not`](api.md#post-apifacesface_idnot) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `face_id` | string | yes |  | A face's id, from people_get or photos_faces. |
+| `person_id` | string | yes |  | Who it is not. |
+
 ## faces_split
 
 Takes the face away from who it is grouped with, as a new unnamed person of its own.
@@ -1177,6 +1197,23 @@ How many bytes your files use, and your quota (0 is no limit).
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## people_add_photos
+
+They are in these photos: each is scanned now if it has not been, and the face that is them moves to them and stays there. A photo with one face takes that face; with several, the one most like them when that is clear, else it comes back in unsure to pick from.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people/{person_id}/photos`](api.md#post-apipeopleperson_idphotos) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
+| `photo_ids` | array of string | yes |  | Photos they are in, from GET /api/photos (photos_list). |
+
 ## people_create
 
 A new named person, optionally starting from one face (which moves to them).
@@ -1194,9 +1231,25 @@ A new named person, optionally starting from one face (which moves to them).
 | `face_id` | string | no |  | A face of theirs to start with (optional). |
 | `name` | string | yes | 1 to 80 characters | Their name. |
 
+## people_delete
+
+The person goes. Their faces are grouped again like any you have not placed, so they may come back as a suggestion. Photos are not touched.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/people/{person_id}/delete`](api.md#post-apipeopleperson_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
+
 ## people_get
 
-One person and every face grouped as them, best first.
+One person, every face grouped as them (best first), and faces in your other photos that may be them (maybe).
 
 |  |  |
 |---|---|
@@ -1208,6 +1261,7 @@ One person and every face grouped as them, best first.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `close` | number | no | 0.1 to 0.9; default `0.3` | How alike a face must be to show in maybe; lower finds more, and more that are not them. |
 | `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
 
 ## people_list
@@ -1277,6 +1331,7 @@ Name them, describe them, pick the faces and full-body shot sent as their likene
 | `clear_body` | boolean | no |  | Forget the full-body shot. |
 | `description` | string or null | no |  | How they look, sent with AI edits: hair, glasses, build. |
 | `hidden` | boolean or null | no |  | Hide this suggestion (unnamed people only). |
+| `match_by` | string or null | no | one of `centre`, `closest` | centre: compare faces with their average face (steady); closest: with whichever of their faces is most alike (for someone whose look changes a lot, like a child over the years). |
 | `name` | string or null | no |  | Their name; empty to un-name. |
 | `person_id` | string | yes |  | A person's id, from GET /api/people (people_list). |
 | `refs` | array of string or null | no |  | Face ids to send as their likeness, best first. |

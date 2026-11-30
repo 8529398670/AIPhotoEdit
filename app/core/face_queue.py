@@ -31,7 +31,10 @@ class FaceQueue:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._failed: set[str] = set()
+        # lock: held while faces and people change. The engine's networks
+        # are not safe to use from two threads at once: _engine_lock.
         self.lock = threading.Lock()
+        self._engine_lock = threading.Lock()
 
     def start(self) -> None:
         self._load()
@@ -108,7 +111,9 @@ class FaceQueue:
         file = files.get_file(self.store, first.file_id)
         if file is None:
             raise LookupError("the photo's file is missing")
-        found = self.engine.scan(files.read_bytes(cfg, file))
+        data = files.read_bytes(cfg, file)
+        with self._engine_lock:
+            found = self.engine.scan(data)
         with self.lock:
             return people.add_faces(self.store, photo.user_id, photo.id, first.id, found)
 
@@ -121,4 +126,15 @@ class FaceQueue:
 
     def embed(self, data: bytes) -> list[faces.Face]:
         """Faces in an image, for scoring a result: none when off."""
-        return [] if self.engine is None else self.engine.faces(data)
+        if self.engine is None:
+            return []
+        with self._engine_lock:
+            return self.engine.faces(data)
+
+    def scan_now(self, photo: photos.Photo) -> None:
+        """Scans a photo now if its first version has not been, for when she
+        adds it to a person and wants the answer at once."""
+        if self.engine is None:
+            raise faces.FacesOff(self.off_reason or "faces are not being found on this server")
+        if photo.versions and people.scanned(self.store, photo.id) != photo.versions[0].id:
+            self.scan(photo)

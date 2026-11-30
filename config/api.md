@@ -4365,13 +4365,16 @@ Queue an AI edit of one version of a photo. It runs in the background: each resu
 | GET | [`/api/faces/{face_id}/crop`](#get-apifacesface_idcrop) | A face's picture | browser session or API key, anyone signed in |
 | POST | [`/api/faces/{face_id}/ignore`](#post-apifacesface_idignore) | Leave a face out | browser session or API key, anyone signed in |
 | POST | [`/api/faces/{face_id}/move`](#post-apifacesface_idmove) | Say who a face is | browser session or API key, anyone signed in |
+| POST | [`/api/faces/{face_id}/not`](#post-apifacesface_idnot) | Say a face is not someone | browser session or API key, anyone signed in |
 | POST | [`/api/faces/{face_id}/split`](#post-apifacesface_idsplit) | Say a face is someone else | browser session or API key, anyone signed in |
 | GET | [`/api/people`](#get-apipeople) | People | browser session or API key, anyone signed in |
 | POST | [`/api/people`](#post-apipeople) | Name someone new | browser session or API key, anyone signed in |
 | POST | [`/api/people/regroup`](#post-apipeopleregroup) | Group faces again | browser session or API key, anyone signed in |
 | GET | [`/api/people/{person_id}`](#get-apipeopleperson_id) | A person | browser session or API key, anyone signed in |
 | POST | [`/api/people/{person_id}`](#post-apipeopleperson_id) | Change a person | browser session or API key, anyone signed in |
+| POST | [`/api/people/{person_id}/delete`](#post-apipeopleperson_iddelete) | Delete a person | browser session or API key, anyone signed in |
 | POST | [`/api/people/{person_id}/merge`](#post-apipeopleperson_idmerge) | Merge two people | browser session or API key, anyone signed in |
+| POST | [`/api/people/{person_id}/photos`](#post-apipeopleperson_idphotos) | Add photos of someone | browser session or API key, anyone signed in |
 | GET | [`/api/photos/{photo_id}/faces`](#get-apiphotosphoto_idfaces) | Faces in a photo | browser session or API key, anyone signed in |
 
 ### GET /api/faces/{face_id}/crop
@@ -4449,6 +4452,35 @@ Moves the face to that person and keeps it there; the person it was with is reme
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `person_id` | string | yes |  | Who it really is. |
+
+**Reply 200**: Success
+
+[`PersonDetail`](#persondetail).
+
+### POST /api/faces/{face_id}/not
+
+Say a face is not someone
+
+The face is not this person: it never joins them and stops showing in their maybe.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`faces_not`](mcp.md#faces_not) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `face_id` | path | string | yes |  | A face's id, from people_get or photos_faces. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `person_id` | string | yes |  | Who it is not. |
 
 **Reply 200**: Success
 
@@ -4548,7 +4580,7 @@ Groups every face you have not placed yourself again from scratch, around the on
 
 A person
 
-One person and every face grouped as them, best first.
+One person, every face grouped as them (best first), and faces in your other photos that may be them (maybe).
 
 |  |  |
 |---|---|
@@ -4561,6 +4593,7 @@ One person and every face grouped as them, best first.
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
 | `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+| `close` | query | number | no | 0.1 to 0.9; default `0.3` | How alike a face must be to show in maybe; lower finds more, and more that are not them. |
 
 **Reply 200**: Success
 
@@ -4593,12 +4626,41 @@ Name them, describe them, pick the faces and full-body shot sent as their likene
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `description` | string or null | no |  | How they look, sent with AI edits: hair, glasses, build. |
 | `hidden` | boolean or null | no |  | Hide this suggestion (unnamed people only). |
+| `match_by` | string or null | no | one of `centre`, `closest` | centre: compare faces with their average face (steady); closest: with whichever of their faces is most alike (for someone whose look changes a lot, like a child over the years). |
 | `name` | string or null | no |  | Their name; empty to un-name. |
 | `refs` | array of string or null | no |  | Face ids to send as their likeness, best first. |
 
 **Reply 200**: Success
 
 [`PersonDetail`](#persondetail).
+
+### POST /api/people/{person_id}/delete
+
+Delete a person
+
+The person goes. Their faces are grouped again like any you have not placed, so they may come back as a suggestion. Photos are not touched.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_delete`](mcp.md#people_delete) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`People`](#people).
 
 ### POST /api/people/{person_id}/merge
 
@@ -4628,6 +4690,35 @@ They are the same person: every face of other_id moves to this one, and other_id
 **Reply 200**: Success
 
 [`PersonDetail`](#persondetail).
+
+### POST /api/people/{person_id}/photos
+
+Add photos of someone
+
+They are in these photos: each is scanned now if it has not been, and the face that is them moves to them and stays there. A photo with one face takes that face; with several, the one most like them when that is clear, else it comes back in unsure to pick from.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`people_add_photos`](mcp.md#people_add_photos) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id, from GET /api/people (people_list). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `photo_ids` | array of string | yes |  | Photos they are in, from GET /api/photos (photos_list). |
+
+**Reply 200**: Success
+
+[`AddedPhotos`](#addedphotos).
 
 ### GET /api/photos/{photo_id}/faces
 
@@ -5251,6 +5342,16 @@ The shapes the routes above refer to by name.
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### AddedPhotos
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | integer | yes |  | Photos where their face was found and moved to them. |
+| `already` | integer | yes |  | Photos they were already in. |
+| `detail` | [`PersonDetail`](#persondetail) | yes |  |  |
+| `none` | array of string | yes |  | Photo ids where no face was found. |
+| `unsure` | array of [`UnsurePhoto`](#unsurephoto) | yes |  | Photos with several faces where it is not clear which is them. |
+
 ### AiAllowance
 
 | Field | Type | Required | Limits | Description |
@@ -5460,6 +5561,7 @@ The shapes the routes above refer to by name.
 | `box` | [`PhotoBox`](#photobox) | yes |  | Where the face is, as fractions of the photo. |
 | `id` | string | yes |  |  |
 | `ignored` | boolean | yes |  | You said it is not worth keeping. |
+| `likeness` | number | no |  | In Maybe them: how much it looks like the person (about 0.4 and up is them). |
 | `person_id` | string | yes |  |  |
 | `photo_id` | string | yes |  |  |
 | `photo_title` | string | yes |  |  |
@@ -5691,6 +5793,7 @@ One of these:
 | `faces` | integer | yes |  | How many faces are grouped as this person. |
 | `hidden` | boolean | no |  |  |
 | `id` | string | yes |  |  |
+| `match_by` | string | no | default `centre` | centre: faces are compared with their average face; closest: with whichever of their faces is most alike. |
 | `name` | string | yes |  | Empty for someone not named yet. |
 | `photos` | integer | yes |  |  |
 | `picked` | array of string | yes |  | The ones of those you starred yourself; the rest are the sharpest. |
@@ -5700,7 +5803,10 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `close` | number | no | default `0.3` | How alike a face had to be for maybe. |
 | `faces` | array of [`Face`](#face) | yes |  | Their faces, best first. |
+| `maybe` | array of [`Face`](#face) | no |  | Faces in your other photos that may be them, most alike first. |
+| `maybe_total` | integer | no |  | How many faces are at least close alike, of which maybe is the first few. |
 | `person` | [`Person`](#person) | yes |  |  |
 
 ### Photo
@@ -5955,6 +6061,14 @@ One of these:
 | `overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `surface` | string | no |  | Cards. Left out: the mode's own. |
+
+### UnsurePhoto
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `faces` | array of [`Face`](#face) | yes |  | The faces in it, left to right: say which is them with faces_move. |
+| `photo_id` | string | yes |  |  |
+| `photo_title` | string | yes |  |  |
 
 ### User
 
