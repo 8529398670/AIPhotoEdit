@@ -60,7 +60,8 @@ Decided in the interview on 2026-11-29.
      right" → Gemini/OpenAI. Most natural lighting and scale, but faces may drift.
   2. **Place and blend:** cut out the person, drag and resize them onto the photo
      (exact face), then an optional AI pass to match lighting and shadows.
-- One photo at a time; no batch.
+- Editing is one photo at a time. Batches (below) are only for finding people
+  across many photos on disk, not for editing many at once.
 
 ## Results
 
@@ -157,3 +158,18 @@ Decided in the interview on 2026-11-29.
    shadowed them), so models found by the refresh were saved as taking one
    photo.
 5. **Sharing:** albums, share links.
+6. **Batches (local only)** -- done 2026-11-29. When the server runs on her
+   own machine (not in a container), the owner can make batches: named lists
+   of folders (searched with everything under them) and single image files on
+   disk. A background thread (`app/core/batch_queue.py`) reads each image
+   where it is (nothing is copied in), keeps a thumbnail and the faces, and
+   groups the faces into people, either with the account's people ("Whole
+   account") or in the batch's own pool ("Just this batch"; such a person can
+   be made account-wide, or merged into an account person). Opening a person
+   lists the batch's images grouped as them plus near matches, with a
+   closeness slider as in FaceSorter, and the chosen ones are copied to a
+   folder (numbered `001_name.jpg`) or downloaded as a zip. Rescans only look
+   at new and changed files and forget deleted ones. Code:
+   `app/models/batches.py`, `app/routes/batches.py`, `static/js/batches.js`.
+   Faces and people now carry a `scope` ("" for the account's pool, else a
+   batch id) and faces a `batch_id`.

@@ -16,6 +16,13 @@ person. Unnamed people with two or more faces are shown as suggestions.
 What the user says always wins: a face she moved is pinned there, a person
 she said a face is not is remembered on the face, and regrouping only ever
 moves faces she has not touched.
+
+Batches (app/models/batches.py) add faces from images on this machine's disk.
+A batch image stands in for a photo (its id is the face's photo_id) and the
+face carries the batch's id. Every face and person also has a scope: "" is
+the account's own pool, which photo faces and the faces of a batch set to
+"whole account" share, and a batch's id is a pool of that batch alone. Faces
+are only ever grouped with people of their own scope.
 """
 from __future__ import annotations
 
@@ -86,10 +93,15 @@ class FaceRecord:
     ignored: bool = False
     smile: float = -1.0  # 0..1 when known, -1 when not
     created_at: datetime = field(default_factory=utc_now)
+    # The batch whose image this face is in ("" for a photo), and the pool it
+    # is grouped in ("" the account's, else a batch's own).
+    batch_id: str = ""
+    scope: str = ""
 
     def to_record(self) -> Record:
         return {
             "id": self.id, "user_id": self.user_id, "photo_id": self.photo_id, "version_id": self.version_id,
+            "batch_id": self.batch_id, "scope": self.scope,
             "box": self.box, "landmarks": self.landmarks, "score": self.score, "quality": self.quality,
             "embedding": base64.b64encode(np.asarray(self.embedding, dtype=np.float32).tobytes()).decode("ascii"),
             "crop": base64.b64encode(self.crop).decode("ascii"),
@@ -108,6 +120,7 @@ class FaceRecord:
             person_id=record.get("person_id", ""), pinned=record.get("pinned", False),
             not_people=list(record.get("not_people") or []), ignored=record.get("ignored", False),
             smile=record.get("smile", -1.0), created_at=from_iso(record["created_at"]),
+            batch_id=record.get("batch_id", ""), scope=record.get("scope", ""),
         )
 
 
@@ -127,10 +140,12 @@ class Person:
     match_by: str = "centre"  # one of MATCH_BY
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
+    scope: str = ""  # "" the account's, else the batch they belong to alone
 
     def to_record(self) -> Record:
         return {
             "id": self.id, "user_id": self.user_id, "name": self.name, "refs": self.refs, "body": self.body,
+            "scope": self.scope,
             "description": self.description, "hidden": self.hidden, "match_by": self.match_by,
             "created_at": to_iso(self.created_at), "updated_at": to_iso(self.updated_at),
         }
@@ -142,6 +157,7 @@ class Person:
             body=record.get("body"), description=record.get("description", ""), hidden=record.get("hidden", False),
             match_by=record.get("match_by", "centre"),
             created_at=from_iso(record["created_at"]), updated_at=from_iso(record["updated_at"]),
+            scope=record.get("scope", ""),
         )
 
 
@@ -249,14 +265,25 @@ def add_faces(store: Store, user_id: int, photo_id: str, version_id: str, found:
     """Saves the faces scanned from a photo's first version and groups them.
     found: each face's box, landmarks, score, quality, embedding, crop, smile.
     A rescan replaces the photo's unpinned faces."""
+    return add_faces_many(store, user_id, [(photo_id, version_id, found)])
+
+
+def add_faces_many(store: Store, user_id: int, items: list[tuple[str, str, list[dict]]], batch_id: str = "", scope: str = "") -> list[FaceRecord]:
+    """add_faces for several images at once, in one transaction: items are
+    (photo_id, version_id, found). With batch_id they are images of that
+    batch (photo_id is the image's id) and their faces are grouped among the
+    people of scope only."""
     now = utc_now()
+    ids = {photo_id for photo_id, _, _ in items}
     with store.transaction() as transaction:
         # A rescan keeps what she said about the faces it had.
         for key, record in transaction.all(BUCKET_FACES):
-            if record["photo_id"] == photo_id and not record.get("pinned"):
+            if record["photo_id"] in ids and not record.get("pinned"):
                 transaction.delete(BUCKET_FACES, key)
-        faces = [FaceRecord.from_record(record) for _, record in transaction.all(BUCKET_FACES) if record["user_id"] == user_id]
-        people = {record["id"]: Person.from_record(record) for _, record in transaction.all(BUCKET_PEOPLE) if record["user_id"] == user_id}
+        faces = [FaceRecord.from_record(record) for _, record in transaction.all(BUCKET_FACES)
+                 if record["user_id"] == user_id and record.get("scope", "") == scope]
+        people = {record["id"]: Person.from_record(record) for _, record in transaction.all(BUCKET_PEOPLE)
+                  if record["user_id"] == user_id and record.get("scope", "") == scope}
         members: dict[str, list[FaceRecord]] = {person_id: [] for person_id in people}
         for face in faces:
             if face.person_id in members and not face.ignored:
@@ -265,26 +292,29 @@ def add_faces(store: Store, user_id: int, photo_id: str, version_id: str, found:
         hidden = {person_id for person_id, person in people.items() if person.hidden}
         closest = {person_id for person_id, person in people.items() if person.match_by == "closest"}
         added: list[FaceRecord] = []
-        for each in found:
-            face = FaceRecord(
-                id=encryption.url_token(12), user_id=user_id, photo_id=photo_id, version_id=version_id,
-                box=each["box"], landmarks=each.get("landmarks") or [], score=float(each.get("score", 0)),
-                quality=float(each.get("quality", 0)), embedding=np.asarray(each["embedding"], dtype=np.float32),
-                crop=each.get("crop", b""), smile=float(each.get("smile", -1.0)), created_at=now,
-            )
-            person_id = _best_person(face, members, centres, hidden, closest)
-            if not person_id:
-                person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now)
-                transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
-                people[person.id] = person
-                members[person.id] = []
-                person_id = person.id
-            face.person_id = person_id
-            members[person_id].append(face)
-            centres[person_id] = centre(members[person_id])  # type: ignore[assignment]
-            transaction.put(BUCKET_FACES, face.id, face.to_record())
-            added.append(face)
-        transaction.put(BUCKET_FACE_SCANS, photo_id, {"photo_id": photo_id, "user_id": user_id, "version_id": version_id, "faces": len(found), "at": to_iso(now)})
+        for photo_id, version_id, found in items:
+            for each in found:
+                face = FaceRecord(
+                    id=encryption.url_token(12), user_id=user_id, photo_id=photo_id, version_id=version_id,
+                    box=each["box"], landmarks=each.get("landmarks") or [], score=float(each.get("score", 0)),
+                    quality=float(each.get("quality", 0)), embedding=np.asarray(each["embedding"], dtype=np.float32),
+                    crop=each.get("crop", b""), smile=float(each.get("smile", -1.0)), created_at=now,
+                    batch_id=batch_id, scope=scope,
+                )
+                person_id = _best_person(face, members, centres, hidden, closest)
+                if not person_id:
+                    person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now, scope=scope)
+                    transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
+                    people[person.id] = person
+                    members[person.id] = []
+                    person_id = person.id
+                face.person_id = person_id
+                members[person_id].append(face)
+                centres[person_id] = centre(members[person_id])  # type: ignore[assignment]
+                transaction.put(BUCKET_FACES, face.id, face.to_record())
+                added.append(face)
+            if not batch_id:
+                transaction.put(BUCKET_FACE_SCANS, photo_id, {"photo_id": photo_id, "user_id": user_id, "version_id": version_id, "faces": len(found), "at": to_iso(now)})
         _drop_empty(transaction, user_id)
     return added
 
@@ -308,6 +338,48 @@ def forget_photo(store: Store, photo_id: str) -> None:
         transaction.delete(BUCKET_FACE_SCANS, photo_id)
         if user_id is not None:
             _drop_empty(transaction, user_id)
+
+
+def forget_images(store: Store, user_id: int, image_ids: set[str]) -> None:
+    """Batch images gone from disk (or rescanned from scratch): their faces go."""
+    if not image_ids:
+        return
+    with store.transaction() as transaction:
+        for key, record in transaction.all(BUCKET_FACES):
+            if record["user_id"] == user_id and record.get("batch_id") and record["photo_id"] in image_ids:
+                transaction.delete(BUCKET_FACES, key)
+        _drop_empty(transaction, user_id)
+
+
+def forget_batch(store: Store, user_id: int, batch_id: str) -> None:
+    """A batch gone, or set to group its people another way: every face of
+    its images goes, and so do the people of its own pool."""
+    with store.transaction() as transaction:
+        for key, record in transaction.all(BUCKET_FACES):
+            if record["user_id"] == user_id and (record.get("batch_id") == batch_id or record.get("scope") == batch_id):
+                transaction.delete(BUCKET_FACES, key)
+        for key, record in transaction.all(BUCKET_PEOPLE):
+            if record["user_id"] == user_id and record.get("scope") == batch_id:
+                transaction.delete(BUCKET_PEOPLE, key)
+        _drop_empty(transaction, user_id)
+
+
+def make_account_wide(store: Store, user_id: int, person_id: str) -> Person:
+    """A person of one batch's own pool joins the account's: they and their
+    faces are grouped with everyone else from now on."""
+    person = mine(store, user_id, person_id)
+    if not person.scope:
+        return person
+    with store.transaction() as transaction:
+        for key, record in transaction.all(BUCKET_FACES):
+            if record["person_id"] == person.id:
+                record["scope"] = ""
+                transaction.put(BUCKET_FACES, key, record)
+        record = transaction.get(BUCKET_PEOPLE, person.id)
+        record["scope"] = ""
+        record["updated_at"] = to_iso(utc_now())
+        transaction.put(BUCKET_PEOPLE, person.id, record)
+    return Person.from_record(record)
 
 
 # --- what she says -----------------------------------------------------------
@@ -380,11 +452,13 @@ def move_face(store: Store, user_id: int, face_id: str, person_id: str) -> FaceR
     """She says this face is that person: pinned there, and the person it
     was with is remembered as not it."""
     my_face(store, user_id, face_id)
-    mine(store, user_id, person_id)
+    target = mine(store, user_id, person_id)
     with store.transaction() as transaction:
         record = transaction.get(BUCKET_FACES, face_id)
         if record is None:
             raise NoSuchFaceError()
+        if record.get("scope", "") != target.scope:
+            raise PeopleError("that person belongs to another batch")
         for key, other in transaction.all(BUCKET_FACES):
             if other["person_id"] == person_id and other["photo_id"] == record["photo_id"] and key != face_id:
                 raise PeopleError("that person already has a face in this photo")
@@ -406,7 +480,7 @@ def split_face(store: Store, user_id: int, face_id: str) -> FaceRecord:
     my_face(store, user_id, face_id)
     with store.transaction() as transaction:
         face = FaceRecord.from_record(transaction.get(BUCKET_FACES, face_id))
-        person = Person(id=encryption.url_token(12), user_id=user_id)
+        person = Person(id=encryption.url_token(12), user_id=user_id, scope=face.scope)
         transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
         if face.person_id and face.person_id not in face.not_people:
             face.not_people.append(face.person_id)
@@ -437,12 +511,17 @@ def merge(store: Store, user_id: int, keep_id: str, other_id: str) -> Person:
     other = mine(store, user_id, other_id)
     if keep.id == other.id:
         raise PeopleError("pick two different people")
+    # Someone of a batch's own pool may join an account person (and so become
+    # account-wide), but nobody joins a batch's pool from outside it.
+    if keep.scope and keep.scope != other.scope:
+        raise PeopleError("pick someone in the same batch, or merge into an account-wide person")
     with store.transaction() as transaction:
         kept_photos = {record["photo_id"] for _, record in transaction.all(BUCKET_FACES) if record["person_id"] == keep.id}
         for key, record in transaction.all(BUCKET_FACES):
             if record["person_id"] != other.id:
                 continue
             record["person_id"] = keep.id
+            record["scope"] = keep.scope
             record["pinned"] = True
             record["not_people"] = [each for each in record.get("not_people") or [] if each != keep.id]
             if record["photo_id"] in kept_photos:
@@ -466,38 +545,46 @@ def merge(store: Store, user_id: int, keep_id: str, other_id: str) -> Person:
 
 def regroup(store: Store, user_id: int) -> int:
     """Groups her unpinned faces again from scratch, around the faces she
-    placed herself. Answers how many people there are after."""
+    placed herself, each pool (scope) on its own. Answers how many people
+    there are after."""
     with store.transaction() as transaction:
-        faces = [FaceRecord.from_record(record) for _, record in transaction.all(BUCKET_FACES) if record["user_id"] == user_id]
-        people = {record["id"]: Person.from_record(record) for _, record in transaction.all(BUCKET_PEOPLE) if record["user_id"] == user_id}
-        members: dict[str, list[FaceRecord]] = {person_id: [] for person_id in people}
-        loose: list[FaceRecord] = []
-        for face in faces:
-            if (face.pinned or people.get(face.person_id, Person("", 0)).name) and face.person_id in members:
-                members[face.person_id].append(face)
-            else:
-                loose.append(face)
-        # Unnamed people with nothing pinned start again.
-        for person_id in [each for each, group in members.items() if not group and not people[each].name]:
-            del members[person_id]
-            transaction.delete(BUCKET_PEOPLE, person_id)
-        centres = {person_id: middle for person_id, group in members.items() if (middle := centre([f for f in group if not f.ignored])) is not None}
-        hidden = {person_id for person_id, person in people.items() if person.hidden}
-        closest = {person_id for person_id, person in people.items() if person.match_by == "closest"}
-        now = utc_now()
-        for face in sorted(loose, key=lambda each: -each.quality):
-            person_id = _best_person(face, members, centres, hidden, closest)
-            if not person_id:
-                person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now)
-                transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
-                members[person.id] = []
-                person_id = person.id
-            face.person_id = person_id
-            members[person_id].append(face)
-            centres[person_id] = centre(members[person_id])  # type: ignore[assignment]
-            transaction.put(BUCKET_FACES, face.id, face.to_record())
+        every = [FaceRecord.from_record(record) for _, record in transaction.all(BUCKET_FACES) if record["user_id"] == user_id]
+        everyone = {record["id"]: Person.from_record(record) for _, record in transaction.all(BUCKET_PEOPLE) if record["user_id"] == user_id}
+        for scope in sorted({face.scope for face in every} | {person.scope for person in everyone.values()}):
+            faces = [face for face in every if face.scope == scope]
+            people = {person_id: person for person_id, person in everyone.items() if person.scope == scope}
+            _regroup_pool(transaction, user_id, scope, faces, people)
         _drop_empty(transaction, user_id)
         return sum(1 for _, record in transaction.all(BUCKET_PEOPLE) if record["user_id"] == user_id)
+
+
+def _regroup_pool(transaction, user_id: int, scope: str, faces: list[FaceRecord], people: dict[str, Person]) -> None:  # noqa: ANN001
+    members: dict[str, list[FaceRecord]] = {person_id: [] for person_id in people}
+    loose: list[FaceRecord] = []
+    for face in faces:
+        if (face.pinned or people.get(face.person_id, Person("", 0)).name) and face.person_id in members:
+            members[face.person_id].append(face)
+        else:
+            loose.append(face)
+    # Unnamed people with nothing pinned start again.
+    for person_id in [each for each, group in members.items() if not group and not people[each].name]:
+        del members[person_id]
+        transaction.delete(BUCKET_PEOPLE, person_id)
+    centres = {person_id: middle for person_id, group in members.items() if (middle := centre([f for f in group if not f.ignored])) is not None}
+    hidden = {person_id for person_id, person in people.items() if person.hidden}
+    closest = {person_id for person_id, person in people.items() if person.match_by == "closest"}
+    now = utc_now()
+    for face in sorted(loose, key=lambda each: -each.quality):
+        person_id = _best_person(face, members, centres, hidden, closest)
+        if not person_id:
+            person = Person(id=encryption.url_token(12), user_id=user_id, created_at=now, updated_at=now, scope=scope)
+            transaction.put(BUCKET_PEOPLE, person.id, person.to_record())
+            members[person.id] = []
+            person_id = person.id
+        face.person_id = person_id
+        members[person_id].append(face)
+        centres[person_id] = centre(members[person_id])  # type: ignore[assignment]
+        transaction.put(BUCKET_FACES, face.id, face.to_record())
 
 
 # --- likeness ----------------------------------------------------------------
@@ -513,7 +600,7 @@ def likeness(store: Store, person_id: str, embedding: np.ndarray) -> float:
 
 def who_is(store: Store, user_id: int, embedding: np.ndarray) -> tuple[str, float]:
     """The person a face most looks like, and how much, or ("", 0)."""
-    modes = {person.id: person.match_by for person in people_of_user(store, user_id)}
+    modes = {person.id: person.match_by for person in people_of_user(store, user_id) if not person.scope}
     groups: dict[str, list[FaceRecord]] = {}
     for face in faces_of_user(store, user_id):
         if face.person_id in modes:

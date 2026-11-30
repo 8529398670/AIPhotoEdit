@@ -198,10 +198,10 @@ const App = {
     loading.push( Portal.init( me ) );
     Mcp.init( me );
     loading.push( Sessions.init() );
-    loading.push( Files.init( me ) );
     loading.push( Photos.init( me ) );
     Photo.init( me );
     People.init( me );
+    Batches.init( me );
     loading.push( AiServices.init( me ) );
     About.init( me );
 

@@ -11,6 +11,7 @@ from starlette.requests import Request
 from app.apidocs import SESSION_ONLY, Reply, route
 from app.apidocs import Request as RequestType
 from app.apidocs.route import reply_response
+from app.core import batch_queue
 from app.core.config import Config
 from app.core.config import repo_file
 from app.core.encryption import BadKeyError, CipherTextError
@@ -92,6 +93,7 @@ class Me(Reply, kw_only=True):
     api_keys_enabled: Annotated[bool, Meta(extra_json_schema={"x-feature": "api_keys"})]
     mcp_enabled: Annotated[bool, Meta(description="server.mcp: whether POST /mcp answers.", extra_json_schema={"x-feature": "mcp"})]
     files_enabled: Annotated[bool, Meta(description="files.enabled: whether the Files screen and routes are on.", extra_json_schema={"x-feature": "files"})]
+    batches_enabled: Annotated[bool, Meta(description="Whether the Batches screen is on: for the owner, on a server not in a container.", extra_json_schema={"x-feature": "files"})]
     invite_links_enabled: Annotated[bool, Meta(description="Whether invite links are on.", extra_json_schema={"x-feature": "invite_links"})]
     webhooks_enabled: Annotated[bool, Meta(description="webhooks.enabled: whether webhooks are sent.", extra_json_schema={"x-feature": "webhooks"})]
     logs_enabled: Annotated[bool, Meta(extra_json_schema={"x-feature": "logs"})]
@@ -167,6 +169,7 @@ def me(request: Request) -> Me:
         api_keys_enabled=cfg.api_keys_enabled,
         mcp_enabled=cfg.mcp_enabled,
         files_enabled=cfg.files.enabled,
+        batches_enabled=cfg.files.enabled and batch_queue.available() and actor.user.id == owner_id,
         invite_links_enabled=cfg.invite_links_enabled,
         webhooks_enabled=cfg.webhooks.enabled,
         # Whether track.js sends anything, and whether it sends clicks.

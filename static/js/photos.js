@@ -32,7 +32,7 @@ const Photos = {
     this.loaded = true;
   },
 
-  // The whole screen takes a drop, as on Files.
+  // The whole screen takes a drop.
   watchDrops( panel ) {
     const carriesFiles = ( event ) => Array.from( event.dataTransfer.types ).includes( "Files" );
     const mark = ( on ) => panel.classList.toggle( "file-drop-active" , on );
@@ -48,7 +48,7 @@ const Photos = {
       if ( !carriesFiles( event ) ) return;
       event.preventDefault();
       mark( false );
-      if ( this.uploading ) Dom.toast( I18n.get( "files.drop_busy" ) , "error" );
+      if ( this.uploading ) Dom.toast( I18n.get( "photos.drop_busy" ) , "error" );
       else this.addAll( Array.from( event.dataTransfer.files ) );
     } );
   },

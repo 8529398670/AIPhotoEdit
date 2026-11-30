@@ -70,6 +70,12 @@ BUCKET_PRESETS = "presets"
 BUCKET_FACES = "faces"
 BUCKET_PEOPLE = "people"
 BUCKET_FACE_SCANS = "face_scans"
+# Batches: folders and files on this machine scanned for people, the images
+# found in them, and each image's thumbnail (app/models/batches.py). The
+# thumbnails are a bucket of their own so listing images stays light.
+BUCKET_BATCHES = "batches"
+BUCKET_BATCH_IMAGES = "batch_images"
+BUCKET_BATCH_THUMBS = "batch_thumbs"
 BUCKET_META = "meta"
 
 BUCKETS = (
@@ -93,6 +99,9 @@ BUCKETS = (
     BUCKET_FACES,
     BUCKET_PEOPLE,
     BUCKET_FACE_SCANS,
+    BUCKET_BATCHES,
+    BUCKET_BATCH_IMAGES,
+    BUCKET_BATCH_THUMBS,
     BUCKET_META,
 )
 

@@ -682,6 +682,225 @@
         ],
         "type": "object"
       },
+      "Batch": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "done": {
+            "description": "How many of those it has looked at.",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "faces": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "images": {
+            "description": "Images found under its sources.",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people_scope": {
+            "description": "account: its people are the account's; batch: its own.",
+            "type": "string"
+          },
+          "scanned_at": {
+            "type": "string"
+          },
+          "sources": {
+            "description": "Folders (searched with everything under them) and image files.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "idle, queued, scanning, done or failed.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Images the scan under way (or last) had to look at.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at",
+          "done",
+          "error",
+          "faces",
+          "id",
+          "images",
+          "name",
+          "people_scope",
+          "scanned_at",
+          "sources",
+          "status",
+          "total"
+        ],
+        "type": "object"
+      },
+      "BatchDetail": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "people": {
+            "description": "Named people A-Z, then the rest, most faces first.",
+            "items": {
+              "$ref": "#/components/schemas/BatchPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch",
+          "people"
+        ],
+        "type": "object"
+      },
+      "BatchExport": {
+        "properties": {
+          "copied": {
+            "description": "Files copied; one already there by the same name is left alone.",
+            "type": "integer"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "copied",
+          "folder"
+        ],
+        "type": "object"
+      },
+      "BatchImage": {
+        "properties": {
+          "grouped": {
+            "description": "One of its faces is grouped as them.",
+            "type": "boolean"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "likeness": {
+            "description": "How much the face in it most like the person looks like them (about 0.4 and up is them).",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grouped",
+          "height",
+          "id",
+          "likeness",
+          "name",
+          "path",
+          "width"
+        ],
+        "type": "object"
+      },
+      "BatchPerson": {
+        "properties": {
+          "account_wide": {
+            "description": "One of the account's people, not this batch's own.",
+            "type": "boolean"
+          },
+          "cover": {
+            "description": "A face id of theirs to show (GET /api/faces/{face_id}/crop).",
+            "type": "string"
+          },
+          "faces": {
+            "description": "Their faces in this batch.",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "images": {
+            "description": "Images of this batch they are in.",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Empty for someone not named yet.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_wide",
+          "cover",
+          "faces",
+          "id",
+          "images",
+          "name"
+        ],
+        "type": "object"
+      },
+      "BatchPersonImages": {
+        "properties": {
+          "images": {
+            "description": "Grouped as them or at least a little like them, most alike first.",
+            "items": {
+              "$ref": "#/components/schemas/BatchImage"
+            },
+            "type": "array"
+          },
+          "match": {
+            "default": 0.42,
+            "description": "The likeness at which a face is taken as them.",
+            "type": "number"
+          },
+          "person": {
+            "$ref": "#/components/schemas/BatchPerson"
+          }
+        },
+        "required": [
+          "images",
+          "person"
+        ],
+        "type": "object"
+      },
+      "Batches": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            },
+            "type": "array"
+          },
+          "off_reason": {
+            "type": "string"
+          },
+          "on": {
+            "description": "Whether faces are being found on this server.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "batches",
+          "off_reason",
+          "on"
+        ],
+        "type": "object"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -1369,6 +1588,11 @@
           "authenticated": {
             "type": "boolean"
           },
+          "batches_enabled": {
+            "description": "Whether the Batches screen is on: for the owner, on a server not in a container.",
+            "type": "boolean",
+            "x-feature": "files"
+          },
           "capabilities": {
             "description": "The optional parts of that contract this app has on now: viewer_role, account_expiry, key_minting, invite_links, key_sign_in, service_accounts, key_grants, error_codes, key_rotation, admin_sessions, user_theme, owner_sign_in.",
             "items": {
@@ -1586,6 +1810,7 @@
           "api_keys_enabled",
           "auth",
           "authenticated",
+          "batches_enabled",
           "capabilities",
           "contract",
           "description",
@@ -8730,6 +8955,769 @@
         "x-mcp-http": "The API reference itself, for people; GET /api/api.json is the same as JSON."
       },
       "x-feature": "openapi"
+    },
+    "/api/batch-images/{image_id}/full": {
+      "get": {
+        "description": "The image file itself, read from where it is on disk.",
+        "operationId": "get_api_batch_images_image_id_full",
+        "parameters": [
+          {
+            "description": "A batch image's id.",
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A batch image",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batch-images/{image_id}/thumb": {
+      "get": {
+        "description": "A small JPEG of the image, made when it was scanned.",
+        "operationId": "get_api_batch_images_image_id_thumb",
+        "parameters": [
+          {
+            "description": "A batch image's id.",
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A batch image's thumbnail",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches": {
+      "get": {
+        "description": "Your batches: folders and image files on this server's disk scanned for people, newest first.",
+        "operationId": "get_api_batches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batches"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Batches",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "post": {
+        "description": "A batch of folders and image files, scanned for people in the background straight away.",
+        "operationId": "post_api_batches",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "people_scope": {
+                    "default": "account",
+                    "enum": [
+                      "account",
+                      "batch"
+                    ],
+                    "type": "string"
+                  },
+                  "sources": {
+                    "description": "Whole paths of folders and image files on this server.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "New batch",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}": {
+      "get": {
+        "description": "One batch, how its scan is going, and the people found in it.",
+        "operationId": "get_api_batches_batch_id",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A batch",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "post": {
+        "description": "Rename it, change its folders and files, or whose its people are. Only the fields given change; new sources or another people scope scan again.",
+        "operationId": "post_api_batches_batch_id",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "people_scope": {
+                    "description": "Changing it forgets the batch's faces and people and scans again.",
+                    "enum": [
+                      "account",
+                      "batch"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sources": {
+                    "oneOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 50,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change a batch",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}/delete": {
+      "post": {
+        "description": "Forgets the batch, its images and faces, and the people that were its own. Nothing on disk is touched.",
+        "operationId": "post_api_batches_batch_id_delete",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batches"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Delete a batch",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}/export": {
+      "post": {
+        "description": "Copies the images into a folder on this server, numbered in the order given (001_name.jpg).",
+        "operationId": "post_api_batches_batch_id_export",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "folder": {
+                    "description": "The whole path of the folder to copy into; made if it is not there.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "image_ids": {
+                    "description": "Images of this batch, in the order to number them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "folder",
+                  "image_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchExport"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Copy images to a folder",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}/people/{person_id}": {
+      "get": {
+        "description": "The images of the batch grouped as this person, and those whose faces are at least a little like them, most alike first, to pick what to pull out.",
+        "operationId": "get_api_batches_batch_id_people_person_id",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A person's id, from GET /api/batches/{batch_id}.",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchPersonImages"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A person's images in a batch",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}/scan": {
+      "post": {
+        "description": "Looks through its folders again: new and changed images are scanned, and gone ones forgotten.",
+        "operationId": "post_api_batches_batch_id_scan",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Scan a batch again",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
+    "/api/batches/{batch_id}/zip": {
+      "post": {
+        "description": "The images as one zip, numbered in the order given (001_name.jpg), sent as it is made.",
+        "operationId": "post_api_batches_batch_id_zip",
+        "parameters": [
+          {
+            "description": "A batch's id, from GET /api/batches.",
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "image_ids": {
+                    "description": "Images of this batch, in the order to number them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10000,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "name": {
+                    "default": "photos",
+                    "description": "The zip's name, without .zip.",
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The zip"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Download images as a zip",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
     },
     "/api/bulk/account/sessions/revoke": {
       "post": {
@@ -17205,6 +18193,78 @@
       },
       "x-feature": "files"
     },
+    "/api/people/{person_id}/account-wide": {
+      "post": {
+        "description": "Someone of one batch's own people joins the account's people: from now on their faces are grouped with your photos' and every other batch's. Merge them with someone you already have on People if they are the same.",
+        "operationId": "post_api_people_person_id_account_wide",
+        "parameters": [
+          {
+            "description": "A person's id.",
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchPerson"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Make a batch's person account-wide",
+        "tags": [
+          "Batches"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "files"
+    },
     "/api/people/{person_id}/delete": {
       "post": {
         "description": "The person goes. Their faces are grouped again like any you have not placed, so they may come back as a suggestion. Photos are not touched.",
@@ -19422,6 +20482,9 @@
     },
     {
       "name": "AI services"
+    },
+    {
+      "name": "Batches"
     },
     {
       "name": "Edits"

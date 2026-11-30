@@ -83,7 +83,8 @@ def _faces_and_people(request: Request) -> tuple[list[models.FaceRecord], dict[s
     user_id = actor_from(request).user.id
     live = {photo.id: photo for photo in photo_models.list_photos(store, user_id) if not photo.deleted}
     faces = [face for face in models.faces_of_user(store, user_id) if face.photo_id in live]
-    people = {person.id: person for person in models.people_of_user(store, user_id)}
+    # People of a batch's own pool live on that batch's page (app/routes/batches.py).
+    people = {person.id: person for person in models.people_of_user(store, user_id) if not person.scope}
     return faces, people, live
 
 

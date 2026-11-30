@@ -119,10 +119,19 @@ class FaceQueue:
 
     def _forget_gone(self) -> None:
         live = {str(key) for key, record in self.store.all(BUCKET_PHOTOS)}
-        known = {record["photo_id"] for _, record in self.store.all(BUCKET_FACES)} | {str(key) for key, _ in self.store.all(BUCKET_FACE_SCANS)}
+        # Faces of batch images are the batch queue's to forget (app/core/batch_queue.py).
+        known = {record["photo_id"] for _, record in self.store.all(BUCKET_FACES) if not record.get("batch_id")} | {str(key) for key, _ in self.store.all(BUCKET_FACE_SCANS)}
         for photo_id in known - live:
             with self.lock:
                 people.forget_photo(self.store, photo_id)
+
+    def scan_bytes(self, data: bytes) -> list[dict]:
+        """The faces in an image file, as people.add_faces takes them, for
+        the batch queue. FacesOff when the models are not here."""
+        if self.engine is None:
+            raise faces.FacesOff(self.off_reason or "faces are not being found on this server")
+        with self._engine_lock:
+            return self.engine.scan(data)
 
     def embed(self, data: bytes) -> list[faces.Face]:
         """Faces in an image, for scoring a result: none when off."""

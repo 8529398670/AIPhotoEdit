@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from app.core import config_live
 from app.core.config import Config
 from app.core.db import Store
-from app.models import ai_keys, ai_models, compose, edits, files, images, people, photos
+from app.models import ai_keys, ai_models, batches, compose, edits, files, images, people, photos
 from app.providers import BY_ID, run
 from app.providers.base import FAIL_FAILED, Image, ProviderError
 
@@ -74,6 +74,13 @@ class EditQueue:
         for face in people.refs_of(person, faces):
             if len(pictures) >= budget:
                 break
+            if face.batch_id:
+                # A face from a batch image: read from disk, where it was found.
+                try:
+                    pictures.append(compose.face_picture(batches.read_image(self.store, face.photo_id), face.box))
+                except (LookupError, OSError, ValueError):
+                    pass
+                continue
             photo = photos.get_photo(self.store, face.photo_id)
             version = None if photo is None or photo.deleted else photo.version(face.version_id)
             file = None if version is None else files.get_file(self.store, version.file_id)

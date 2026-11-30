@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title data-i18n="app.title">&nbsp;</title>
-  <link rel="icon" href="/favicon.ico" sizes="any" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+  <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="/site.webmanifest?v=2" />
   <!-- Before the stylesheets paint, so a saved dark theme never flashes light. -->
   <script src="/js/theme.js"></script>
   <!-- Bootstrap 5 and its icon font, vendored (see /vendor/README.md), then
@@ -81,12 +81,12 @@
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
           <a class="nav-link" href="/photos" data-nav="photos"><i class="bi bi-images" aria-hidden="true"></i><span data-i18n="nav.photos"></span></a>
           <a class="nav-link" href="/people" data-nav="people"><i class="bi bi-person-bounding-box" aria-hidden="true"></i><span data-i18n="nav.people"></span></a>
+          <a class="nav-link" href="/batches" data-nav="batches"><i class="bi bi-collection" aria-hidden="true"></i><span data-i18n="nav.batches"></span></a>
           <a class="nav-link" href="/ai" data-nav="ai"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.ai"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span><span id="view-only-badge" class="badge text-bg-secondary align-self-start mt-1" data-i18n="nav.view_only" hidden></span></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance"><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts"><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
-          <a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
           <a class="nav-link" href="/about" data-nav="about"><i class="bi bi-info-circle" aria-hidden="true"></i><span data-i18n="nav.about"></span></a>
 
           <div id="sidebar-admin" class="sidebar-group" hidden>
@@ -295,6 +295,127 @@
               <p class="text-body-secondary small" data-i18n="people.suggested_hint"></p>
               <div id="people-suggested" class="d-flex flex-wrap gap-3"></div>
               <p id="people-others" class="text-body-secondary small mt-3 mb-0" hidden></p>
+            </div>
+          </section>
+        </section>
+
+        <!-- Batches (/batches): folders and image files on the server's disk,
+             scanned for people; one batch (#<id>) and one person in it
+             (#<id>/<person>). The owner's, on a server outside a container. See batches.js. -->
+        <section class="view view-wide" data-view="batches" data-path="/batches" id="batches-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="batches.heading"></h2>
+
+          <!-- All batches, and the form for a new one. -->
+          <section id="batches-list-view" class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="batches.heading"></h3>
+              <p id="batches-off" class="text-body-secondary small" hidden></p>
+              <p class="text-body-secondary small" data-i18n="batches.intro"></p>
+              <div id="batches-list" class="row g-3 mb-4"></div>
+              <p id="batches-empty" class="text-body-secondary small" data-i18n="batches.empty" hidden></p>
+              <form id="batches-new-form" class="border rounded p-3">
+                <h4 class="h6" data-i18n="batches.new_heading"></h4>
+                <div class="mb-2">
+                  <label for="batches-new-name" class="form-label small" data-i18n="batches.name_label"></label>
+                  <input id="batches-new-name" type="text" class="form-control form-control-sm" maxlength="80" required />
+                </div>
+                <div class="mb-2">
+                  <label for="batches-new-sources" class="form-label small" data-i18n="batches.sources_label"></label>
+                  <textarea id="batches-new-sources" class="form-control form-control-sm font-monospace" rows="4" spellcheck="false" data-i18n-attr="placeholder:batches.sources_placeholder"></textarea>
+                  <div class="form-text" data-i18n="batches.sources_hint"></div>
+                </div>
+                <div class="mb-3">
+                  <label for="batches-new-scope" class="form-label small" data-i18n="batches.scope_label"></label>
+                  <select id="batches-new-scope" class="form-select form-select-sm">
+                    <option value="account" data-i18n="batches.scope_account"></option>
+                    <option value="batch" data-i18n="batches.scope_batch"></option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="batches.create"></span></button>
+              </form>
+            </div>
+          </section>
+
+          <!-- One batch: its settings, scan progress and people. -->
+          <section id="batch-view" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <a href="/batches" class="btn btn-sm btn-outline-secondary" data-i18n="batches.back"></a>
+                <h3 id="batch-name" class="card-title mb-0 me-auto"></h3>
+                <button id="batch-scan" type="button" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-i18n="batches.scan"></span></button>
+                <button id="batch-delete" type="button" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> <span data-i18n="batches.delete"></span></button>
+              </div>
+              <div id="batch-progress-box" class="mb-3" hidden>
+                <div class="progress" role="progressbar" data-i18n-attr="aria-label:batches.progress_label">
+                  <div id="batch-progress" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                </div>
+                <div id="batch-progress-text" class="small text-body-secondary mt-1"></div>
+              </div>
+              <div id="batch-error" class="alert alert-danger py-2" hidden></div>
+              <p id="batch-summary" class="small text-body-secondary"></p>
+              <div class="row g-3 mb-4">
+                <div class="col-12 col-lg-8">
+                  <label for="batch-sources" class="form-label small" data-i18n="batches.sources_label"></label>
+                  <textarea id="batch-sources" class="form-control form-control-sm font-monospace" rows="4" spellcheck="false"></textarea>
+                  <div class="form-text" data-i18n="batches.sources_hint"></div>
+                  <button id="batch-sources-save" type="button" class="btn btn-sm btn-primary mt-2" data-i18n="batches.save"></button>
+                </div>
+                <div class="col-12 col-lg-4">
+                  <label for="batch-scope" class="form-label small" data-i18n="batches.scope_label"></label>
+                  <select id="batch-scope" class="form-select form-select-sm">
+                    <option value="account" data-i18n="batches.scope_account"></option>
+                    <option value="batch" data-i18n="batches.scope_batch"></option>
+                  </select>
+                </div>
+              </div>
+              <h4 class="h6" data-i18n="batches.people_heading"></h4>
+              <p id="batch-people-empty" class="text-body-secondary small" data-i18n="batches.people_empty" hidden></p>
+              <div id="batch-people" class="d-flex flex-wrap gap-3"></div>
+            </div>
+          </section>
+
+          <!-- One person in a batch, and their photos to pull out. -->
+          <section id="batch-person-view" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <a id="batch-person-back" href="/batches" class="btn btn-sm btn-outline-secondary" data-i18n="batches.back_batch"></a>
+                <img id="batch-person-cover" class="person-face person-face-lg" alt="" hidden />
+                <div class="me-auto">
+                  <div id="batch-person-name" class="h5 mb-0"></div>
+                  <div id="batch-person-count" class="small text-body-secondary"></div>
+                </div>
+                <button id="batch-person-wide" type="button" class="btn btn-sm btn-outline-primary" data-i18n="batches.make_wide" hidden></button>
+                <div class="d-flex gap-2">
+                  <select id="batch-person-merge" class="form-select form-select-sm" data-i18n-attr="aria-label:batches.merge_label"></select>
+                  <button id="batch-person-merge-go" type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-i18n="batches.merge"></button>
+                </div>
+              </div>
+              <div class="row g-3 align-items-center mb-3">
+                <div class="col-12 col-md-6">
+                  <label for="batch-close" class="form-label small mb-0"><span data-i18n="batches.close_label"></span> <span id="batch-close-value" class="text-body-secondary"></span></label>
+                  <input id="batch-close" type="range" class="form-range" min="0.2" max="0.9" step="0.01" />
+                </div>
+                <div class="col-12 col-md-6 d-flex flex-wrap align-items-center gap-2 justify-content-md-end">
+                  <span id="batch-selected" class="small me-2"></span>
+                  <button id="batch-select-all" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="batches.select_all"></button>
+                  <button id="batch-select-none" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="batches.select_none"></button>
+                </div>
+              </div>
+              <div class="border rounded p-3 mb-3">
+                <div class="row g-2 align-items-center">
+                  <div class="col-12 col-lg">
+                    <input id="batch-folder" type="text" class="form-control form-control-sm font-monospace" spellcheck="false" data-i18n-attr="placeholder:batches.folder_placeholder,aria-label:batches.folder_label" />
+                  </div>
+                  <div class="col-auto">
+                    <button id="batch-copy" type="button" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-folder-symlink" aria-hidden="true"></i> <span data-i18n="batches.copy"></span></button>
+                  </div>
+                  <div class="col-auto">
+                    <button id="batch-zip" type="button" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-i18n="batches.zip"></span></button>
+                  </div>
+                </div>
+              </div>
+              <p id="batch-images-empty" class="text-body-secondary small" data-i18n="batches.images_empty" hidden></p>
+              <div id="batch-images" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-xl-6 g-3"></div>
             </div>
           </section>
         </section>
@@ -1012,72 +1133,6 @@
               </div>
               <p class="small text-body-secondary" data-i18n="shortcuts.escape_note"></p>
               <button id="shortcuts-reset-all" type="button" class="btn btn-outline-secondary" data-i18n="shortcuts.reset_all" hidden></button>
-            </div>
-          </section>
-        </section>
-
-        <section class="view view-wide" data-view="files" data-path="/files" id="files-panel" hidden>
-          <h2 class="view-title" data-i18n="files.heading"></h2>
-          <p class="view-description" data-i18n="files.description"></p>
-
-          <!-- Upload above, the list it adds to below at the full width, as on
-               Users: a table takes the most room (see "Hard rules" in
-               references/frontend.md). -->
-          <section class="card" data-write>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="files.upload_heading"></h3>
-              <!-- One picker and its progress: a column, not the card's width. -->
-              <div class="row"><div class="col-md-8 col-xl-6">
-              <label for="file-input" class="form-label" data-i18n="files.upload_label"></label>
-              <input id="file-input" class="form-control" type="file" multiple />
-              <p class="form-text mb-0" data-i18n="files.drop_hint"></p>
-
-              <div id="file-progress-box" class="mt-3" hidden>
-                <div id="file-progress-text" class="small text-body-secondary mb-1 text-break"></div>
-                <div class="d-flex align-items-center gap-2">
-                  <progress id="file-progress" class="flex-grow-1" max="1" value="0" aria-labelledby="file-progress-text"></progress>
-                  <button id="file-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
-                </div>
-              </div>
-
-              <div id="files-usage" class="mt-3" hidden>
-                <div id="files-usage-text" class="small text-body-secondary mb-1"></div>
-                <progress id="files-usage-bar" class="w-100" max="1" value="0" aria-labelledby="files-usage-text"></progress>
-              </div>
-              </div></div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="files.list_heading"></h3>
-              <div id="files-everyone-field" class="form-check form-switch" hidden>
-                <input id="files-everyone" class="form-check-input" type="checkbox" role="switch" />
-                <label for="files-everyone" class="form-check-label" data-i18n="files.everyone_label"></label>
-              </div>
-              <p id="files-usage-all" class="small text-body-secondary mt-2 mb-0" hidden></p>
-
-              <div class="mt-3" role="search">
-                <label for="files-search" class="visually-hidden" data-i18n="files.search_label"></label>
-                <input id="files-search" class="form-control" type="search" autocomplete="off"
-                       data-i18n-attr="placeholder:files.search_label" />
-              </div>
-
-              <div class="table-responsive mt-3">
-                <table id="files-table" class="table table-hover align-middle">
-                  <thead>
-                    <tr>
-                      <th scope="col" data-sort="name"><button type="button" class="th-sort" data-i18n="files.table_name"></button></th>
-                      <th scope="col" id="files-owner-column" data-sort="user_name" hidden><button type="button" class="th-sort" data-i18n="files.table_owner"></button></th>
-                      <th scope="col" data-sort="size"><button type="button" class="th-sort" data-i18n="files.table_size"></button></th>
-                      <th scope="col" data-sort="created_at"><button type="button" class="th-sort" data-i18n="files.table_uploaded"></button></th>
-                      <th scope="col" data-i18n="files.table_actions"></th>
-                    </tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-              <p id="files-empty" class="text-body-secondary mb-0" data-i18n="files.empty" hidden></p>
             </div>
           </section>
         </section>
@@ -1863,7 +1918,6 @@
   <script src="/js/portal.js"></script>
   <script src="/js/mcp.js"></script>
   <script src="/js/sessions.js"></script>
-  <script src="/js/files.js"></script>
   <script src="/vendor/cropper.min.js"></script>
   <script src="/js/photo_images.js"></script>
   <script src="/js/photos.js"></script>
@@ -1872,6 +1926,7 @@
   <script src="/js/photo_insert.js"></script>
   <script src="/js/photo_zoom.js"></script>
   <script src="/js/people.js"></script>
+  <script src="/js/batches.js"></script>
   <script src="/js/photo.js"></script>
   <script src="/js/ai_services.js"></script>
   <script src="/js/ai_shared.js"></script>

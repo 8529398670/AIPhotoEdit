@@ -1,6 +1,6 @@
 // Getting a photo's image to the server: measured, given a thumbnail, and sent
-// in pieces like any file (see files.js), with purpose "photo" so it stays off
-// the Files screen until a photo or a new version takes it.
+// in pieces through the Files API, with purpose "photo" so a half-sent image
+// is swept up unless a photo or a new version takes it.
 //
 // The server never decodes an image, so the page does what needs decoding:
 // the size, and the thumbnail. Both go through createImageBitmap, which turns
@@ -61,7 +61,7 @@ const PhotoImages = {
     }
   },
 
-  // As Files.sendPiece: the server says which piece comes next.
+  // The server says which piece comes next.
   async sendPiece( created , blob , index ) {
     const start = index * created.chunk_bytes;
     const piece = blob.slice( start , start + created.chunk_bytes );

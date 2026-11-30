@@ -25,6 +25,7 @@ from app.core import metrics
 from app.core import sse
 from app.core import webhooks
 from app.core.edit_queue import EditQueue
+from app.core.batch_queue import BatchQueue
 from app.core.face_queue import FaceQueue
 from app.core.maintenance import Maintenance
 from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, NoStore, RateLimit, SecurityHeaders
@@ -93,6 +94,7 @@ def build_app(
     log_hub = sse.Hub()
     face_queue = FaceQueue(store, settings)
     edit_queue = EditQueue(store, settings, faces=face_queue)
+    batch_queue = BatchQueue(store, face_queue)
     measured = metrics.Metrics()
 
     @asynccontextmanager
@@ -108,6 +110,7 @@ def build_app(
         registry.start()
         await run_in_threadpool(edit_queue.start)
         await run_in_threadpool(face_queue.start)
+        batch_queue.start()
         try:
             yield
         finally:
@@ -117,6 +120,7 @@ def build_app(
             dispatcher.loop = None
             edit_queue.stop()
             face_queue.stop()
+            batch_queue.stop()
             await registry.stop()
             log_hub.close()
             logger.on_flushed = None
@@ -157,6 +161,7 @@ def build_app(
     app.state.log_hub = log_hub
     app.state.edits = edit_queue
     app.state.faces = face_queue
+    app.state.batches = batch_queue
     app.state.metrics = measured
     app.state.language = lang
     # Reported to MCP clients as serverInfo.version.

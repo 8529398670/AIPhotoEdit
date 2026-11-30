@@ -24,3 +24,4 @@ rsvg-convert -w 192 -h 192 "$svg" -o "$static/icon-192.png"
 rsvg-convert -w 512 -h 512 "$svg" -o "$static/icon-512.png"
 
 echo "icons.sh: wrote favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png in $static"
+echo "icons.sh: now bump the ?v= on the icon links in static/index.html, static/docs.html, app/core/error_page.py and static/site.webmanifest, so browsers and the CDN fetch the new files"

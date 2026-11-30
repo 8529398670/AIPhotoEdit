@@ -39,6 +39,11 @@ The product brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 - People: faces in uploads are found and grouped automatically. Name people,
   merge groups and fix mistakes; a person's best faces and description go
   with AI edits that add them.
+- Batches (when the server runs on your own machine, not in Docker): point
+  it at folders and image files on disk, and it finds and groups the people
+  in them, reading the files where they are. People can be shared with the
+  account's People or kept to the batch. Open a person to pick their photos
+  (with a closeness slider) and copy them to a folder or download a zip.
 
 Still planned per the brief: albums and share links.
 

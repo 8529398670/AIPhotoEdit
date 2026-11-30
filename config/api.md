@@ -18,6 +18,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
 - [AI services](#ai-services)
+- [Batches](#batches)
 - [Edits](#edits)
 - [People](#people)
 - [Photos](#photos)
@@ -4239,6 +4240,316 @@ A number of its own for this account, or null to follow the default. The owner i
 
 [`AiOwner`](#aiowner).
 
+## Batches
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/batch-images/{image_id}/full`](#get-apibatch-imagesimage_idfull) | A batch image | browser session only, the owner |
+| GET | [`/api/batch-images/{image_id}/thumb`](#get-apibatch-imagesimage_idthumb) | A batch image's thumbnail | browser session only, the owner |
+| GET | [`/api/batches`](#get-apibatches) | Batches | browser session only, the owner |
+| POST | [`/api/batches`](#post-apibatches) | New batch | browser session only, the owner |
+| GET | [`/api/batches/{batch_id}`](#get-apibatchesbatch_id) | A batch | browser session only, the owner |
+| POST | [`/api/batches/{batch_id}`](#post-apibatchesbatch_id) | Change a batch | browser session only, the owner |
+| POST | [`/api/batches/{batch_id}/delete`](#post-apibatchesbatch_iddelete) | Delete a batch | browser session only, the owner |
+| POST | [`/api/batches/{batch_id}/export`](#post-apibatchesbatch_idexport) | Copy images to a folder | browser session only, the owner |
+| GET | [`/api/batches/{batch_id}/people/{person_id}`](#get-apibatchesbatch_idpeopleperson_id) | A person's images in a batch | browser session only, the owner |
+| POST | [`/api/batches/{batch_id}/scan`](#post-apibatchesbatch_idscan) | Scan a batch again | browser session only, the owner |
+| POST | [`/api/batches/{batch_id}/zip`](#post-apibatchesbatch_idzip) | Download images as a zip | browser session only, the owner |
+| POST | [`/api/people/{person_id}/account-wide`](#post-apipeopleperson_idaccount-wide) | Make a batch's person account-wide | browser session only, the owner |
+
+### GET /api/batch-images/{image_id}/full
+
+A batch image
+
+The image file itself, read from where it is on disk.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `image_id` | path | string | yes |  | A batch image's id. |
+
+**Reply 200**: The image
+
+Text, as `image/*`.
+
+### GET /api/batch-images/{image_id}/thumb
+
+A batch image's thumbnail
+
+A small JPEG of the image, made when it was scanned.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `image_id` | path | string | yes |  | A batch image's id. |
+
+**Reply 200**: The image
+
+Text, as `image/jpeg`.
+
+### GET /api/batches
+
+Batches
+
+Your batches: folders and image files on this server's disk scanned for people, newest first.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`Batches`](#batches).
+
+### POST /api/batches
+
+New batch
+
+A batch of folders and image files, scanned for people in the background straight away.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `name` | string | yes | 1 to 80 characters |  |
+| `people_scope` | string | no | one of `account`, `batch`; default `account` |  |
+| `sources` | array of string | no |  | Whole paths of folders and image files on this server. |
+
+**Reply 201**: Created
+
+[`BatchDetail`](#batchdetail).
+
+### GET /api/batches/{batch_id}
+
+A batch
+
+One batch, how its scan is going, and the people found in it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Reply 200**: Success
+
+[`BatchDetail`](#batchdetail).
+
+### POST /api/batches/{batch_id}
+
+Change a batch
+
+Rename it, change its folders and files, or whose its people are. Only the fields given change; new sources or another people scope scan again.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `name` | string or null | no | at most 80 characters |  |
+| `people_scope` | string or null | no | one of `account`, `batch` | Changing it forgets the batch's faces and people and scans again. |
+| `sources` | array of string or null | no |  |  |
+
+**Reply 200**: Success
+
+[`BatchDetail`](#batchdetail).
+
+### POST /api/batches/{batch_id}/delete
+
+Delete a batch
+
+Forgets the batch, its images and faces, and the people that were its own. Nothing on disk is touched.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Batches`](#batches).
+
+### POST /api/batches/{batch_id}/export
+
+Copy images to a folder
+
+Copies the images into a folder on this server, numbered in the order given (001_name.jpg).
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `folder` | string | yes | 1 to 4096 characters | The whole path of the folder to copy into; made if it is not there. |
+| `image_ids` | array of string | yes |  | Images of this batch, in the order to number them. |
+
+**Reply 200**: Success
+
+[`BatchExport`](#batchexport).
+
+### GET /api/batches/{batch_id}/people/{person_id}
+
+A person's images in a batch
+
+The images of the batch grouped as this person, and those whose faces are at least a little like them, most alike first, to pick what to pull out.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+| `person_id` | path | string | yes |  | A person's id, from GET /api/batches/{batch_id}. |
+
+**Reply 200**: Success
+
+[`BatchPersonImages`](#batchpersonimages).
+
+### POST /api/batches/{batch_id}/scan
+
+Scan a batch again
+
+Looks through its folders again: new and changed images are scanned, and gone ones forgotten.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`BatchDetail`](#batchdetail).
+
+### POST /api/batches/{batch_id}/zip
+
+Download images as a zip
+
+The images as one zip, numbered in the order given (001_name.jpg), sent as it is made.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `batch_id` | path | string | yes |  | A batch's id, from GET /api/batches. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `image_ids` | array of string | yes |  | Images of this batch, in the order to number them. |
+| `name` | string | no | at most 80 characters; default `photos` | The zip's name, without .zip. |
+
+**Reply 200**: The zip
+
+Text, as `application/zip`.
+
+### POST /api/people/{person_id}/account-wide
+
+Make a batch's person account-wide
+
+Someone of one batch's own people joins the account's people: from now on their faces are grouped with your photos' and every other batch's. Merge them with someone you already have on People if they are the same.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `person_id` | path | string | yes |  | A person's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`BatchPerson`](#batchperson).
+
 ## Edits
 
 | Method | Path | Summary | Who may call |
@@ -5493,6 +5804,76 @@ The shapes the routes above refer to by name.
 | `cutouts` | array of [`AiCutout`](#aicutout) | no |  | Background removal you can run now, best first: photos_edit with mode cutout. |
 | `services` | array of [`AiService`](#aiservice) | yes |  |  |
 
+### Batch
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `created_at` | string | yes |  |  |
+| `done` | integer | yes |  | How many of those it has looked at. |
+| `error` | string | yes |  |  |
+| `faces` | integer | yes |  |  |
+| `id` | string | yes |  |  |
+| `images` | integer | yes |  | Images found under its sources. |
+| `name` | string | yes |  |  |
+| `people_scope` | string | yes |  | account: its people are the account's; batch: its own. |
+| `scanned_at` | string | yes |  |  |
+| `sources` | array of string | yes |  | Folders (searched with everything under them) and image files. |
+| `status` | string | yes |  | idle, queued, scanning, done or failed. |
+| `total` | integer | yes |  | Images the scan under way (or last) had to look at. |
+
+### BatchDetail
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `batch` | [`Batch`](#batch) | yes |  |  |
+| `people` | array of [`BatchPerson`](#batchperson) | yes |  | Named people A-Z, then the rest, most faces first. |
+
+### BatchExport
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `copied` | integer | yes |  | Files copied; one already there by the same name is left alone. |
+| `folder` | string | yes |  |  |
+
+### BatchImage
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `grouped` | boolean | yes |  | One of its faces is grouped as them. |
+| `height` | integer | yes |  |  |
+| `id` | string | yes |  |  |
+| `likeness` | number | yes |  | How much the face in it most like the person looks like them (about 0.4 and up is them). |
+| `name` | string | yes |  |  |
+| `path` | string | yes |  |  |
+| `width` | integer | yes |  |  |
+
+### BatchPerson
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `account_wide` | boolean | yes |  | One of the account's people, not this batch's own. |
+| `cover` | string | yes |  | A face id of theirs to show (GET /api/faces/{face_id}/crop). |
+| `faces` | integer | yes |  | Their faces in this batch. |
+| `id` | string | yes |  |  |
+| `images` | integer | yes |  | Images of this batch they are in. |
+| `name` | string | yes |  | Empty for someone not named yet. |
+
+### BatchPersonImages
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `images` | array of [`BatchImage`](#batchimage) | yes |  | Grouped as them or at least a little like them, most alike first. |
+| `match` | number | no | default `0.42` | The likeness at which a face is taken as them. |
+| `person` | [`BatchPerson`](#batchperson) | yes |  |  |
+
+### Batches
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `batches` | array of [`Batch`](#batch) | yes |  |  |
+| `off_reason` | string | yes |  |  |
+| `on` | boolean | yes |  | Whether faces are being found on this server. |
+
 ### BulkReply
 
 | Field | Type | Required | Limits | Description |
@@ -5690,6 +6071,7 @@ One of these:
 | `api_keys_enabled` | boolean | yes |  |  |
 | `auth` | string | yes |  |  |
 | `authenticated` | boolean | yes |  |  |
+| `batches_enabled` | boolean | yes |  | Whether the Batches screen is on: for the owner, on a server not in a container. |
 | `capabilities` | array of string | yes |  | The optional parts of that contract this app has on now: viewer_role, account_expiry, key_minting, invite_links, key_sign_in, service_accounts, key_grants, error_codes, key_rotation, admin_sessions, user_theme, owner_sign_in. |
 | `contract` | integer | yes |  | Which version of the portal contract this app speaks: the Portal contract section of the webserver skills' SKILL.md. |
 | `csrf_token` | string | no |  | Browser sessions only. |
