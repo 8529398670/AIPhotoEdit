@@ -4,7 +4,9 @@ emit writes one delivery per interested endpoint to the outbox and returns;
 the webhooks job sends them. So a slow or dead receiver never holds up a
 request, and a restart loses nothing. Delivery is at least once: a crash
 between the send and writing down that it worked sends it again, so a receiver
-dedupes on the delivery id.
+dedupes on the payload's `id`. That one is stable: a retry sends the same bytes,
+and a resend (models.resend_delivery) is a new delivery with a new
+X-Webhook-Delivery but the same body, so the same `id`.
 
 This is the only code in the template that calls an address someone typed,
 which makes it the one place a server-side request forgery could start. The

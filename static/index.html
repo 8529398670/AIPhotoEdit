@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title data-i18n="app.title">&nbsp;</title>
-  <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
-  <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
-  <link rel="manifest" href="/site.webmanifest?v=2" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
   <!-- Before the stylesheets paint, so a saved dark theme never flashes light. -->
+  <script src="/js/brand.js"></script>
   <script src="/js/theme.js"></script>
   <!-- Bootstrap 5 and its icon font, vendored (see /vendor/README.md), then
        this app's overrides on top. -->
@@ -38,7 +39,10 @@
         <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       <!-- The app's name is the way home, from any screen. -->
-      <a id="nav-brand" href="/" class="navbar-brand fw-semibold" data-i18n="app.title"></a>
+      <a id="nav-brand" href="/" class="navbar-brand fw-semibold app-brand">
+        <img class="app-brand-mark" src="/icon.svg" alt="" width="28" height="28" />
+        <span class="text-truncate" data-i18n="app.title"></span>
+      </a>
       <!-- On one photo's screen: the way back to all photos and the photo's
            title (edits in place), up here so the photo gets the room. Shown
            by photo.js only while that screen is open. -->
@@ -67,8 +71,9 @@
   <div class="app-shell">
     <!--
       Every signed-in screen is one entry here and one data-view section in
-      <main>. nav.js shows the one the URL hash names, and hides an entry
-      whose section the app left hidden (admin-only, switched off, ...).
+      <main>. nav.js shows the one the URL path names (an old #hash bookmark is
+      adopted once), and hides an entry whose section the app left hidden
+      (admin-only, switched off, ...).
       offcanvas-lg: a slide-in panel on a phone, a fixed column from lg up.
     -->
     <aside id="sidebar" class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" aria-labelledby="sidebar-title" hidden>
@@ -84,9 +89,9 @@
           <a class="nav-link" href="/batches" data-nav="batches"><i class="bi bi-collection" aria-hidden="true"></i><span data-i18n="nav.batches"></span></a>
           <a class="nav-link" href="/ai" data-nav="ai"><i class="bi bi-stars" aria-hidden="true"></i><span data-i18n="nav.ai"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
-          <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span><span id="view-only-badge" class="badge text-bg-secondary align-self-start mt-1" data-i18n="nav.view_only" hidden></span></span></a>
-          <a class="nav-link" href="/appearance" data-nav="appearance"><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
-          <a class="nav-link" href="/shortcuts" data-nav="shortcuts"><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
+          <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
+          <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
+          <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
           <a class="nav-link" href="/about" data-nav="about"><i class="bi bi-info-circle" aria-hidden="true"></i><span data-i18n="nav.about"></span></a>
 
           <div id="sidebar-admin" class="sidebar-group" hidden>
@@ -106,6 +111,12 @@
     </aside>
 
     <main hidden id="main" class="app-main" tabindex="-1">
+      <!-- A viewer reads and changes nothing: App.showViewOnly shows this and
+           hides every [data-write] (portal contract v2, role viewer). -->
+      <p id="view-only-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
+        <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.view_only_badge"></span></span>
+        <span data-i18n="app.view_only_body"></span>
+      </p>
       <p id="maintenance-banner" class="alert alert-warning" role="status" hidden></p>
       <!-- server.announcement, until dismissed. See App.showAnnouncement. -->
       <div id="announcement-banner" class="alert alert-info alert-dismissible" role="status" hidden>
@@ -761,10 +772,12 @@
           <h2 class="view-title" data-i18n="account.heading"></h2>
 
 
-          <section class="card" data-write>
+          <section class="card">
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.profile_heading"></h3>
-              <form id="rename-form" class="row g-3 align-items-end" autocomplete="off">
+              <!-- A viewer sees the name instead of the form (App.showViewOnly). -->
+              <p id="display-name-text" class="mb-0" hidden></p>
+              <form id="rename-form" class="row g-3 align-items-end" autocomplete="off" data-write>
                 <div class="col-md">
                   <label for="display-name" class="form-label" data-i18n="account.display_name_label"></label>
                   <input id="display-name" class="form-control" name="display_name" maxlength="80" required
@@ -778,7 +791,8 @@
           </section>
 
           <!-- A login link for your own account, to sign in on another device.
-               Any signed-in user may mint one; see Api.createMyLoginLink. -->
+               Any signed-in user may mint one; see Api.createMyLoginLink.
+               A viewer may not, so the whole card is a write. -->
           <section class="card" data-write>
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.device_heading"></h3>
@@ -803,7 +817,7 @@
           </section>
 
           <!-- Only while the owner has auth.passwords on; see password.js. -->
-          <section class="card" data-write id="password-panel" data-path="/account/password" hidden>
+          <section class="card" id="password-panel" data-path="/account/password" data-write hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="password.heading"></h3>
               <p class="text-body-secondary" data-i18n="password.description"></p>
@@ -837,7 +851,7 @@
           </section>
 
           <!-- Only for non-admin accounts; see pin.js. -->
-          <section class="card" data-write id="pin-panel" data-path="/account/pin" hidden>
+          <section class="card" id="pin-panel" data-path="/account/pin" data-write hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="pin.heading"></h3>
               <p class="text-body-secondary" data-i18n="pin.description"></p>
@@ -857,7 +871,7 @@
           </section>
 
           <!-- Only while the owner has auth.two_factor on; see two_factor.js. -->
-          <section class="card" data-write id="two-factor-panel" data-path="/account/two-factor" hidden>
+          <section class="card" id="two-factor-panel" data-path="/account/two-factor" data-write hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="two_factor.heading"></h3>
               <p class="text-body-secondary" data-i18n="two_factor.description"></p>
@@ -1285,8 +1299,8 @@
                 <div class="col-md">
                   <label for="invite-role" class="form-label" data-i18n="invite_links.role_label"></label>
                   <select id="invite-role" class="form-select" name="role">
-                    <option value="user" data-i18n="invite_links.role_user"></option>
-                    <option value="viewer" data-i18n="invite_links.role_viewer"></option>
+                    <option value="user" data-i18n="admin.role_user"></option>
+                    <option value="viewer" data-i18n="admin.role_viewer"></option>
                   </select>
                 </div>
                 <div class="col-md-auto">

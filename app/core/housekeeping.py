@@ -33,28 +33,31 @@ def purge(store: db.Store) -> tuple[str, str]:
 
     Every step runs even when one fails, so a damaged invite link cannot stop
     expired sessions being dropped, and the errors are reported together."""
-    steps: tuple[tuple[str, Callable[[db.Store], int]], ...] = (
+    # The note's words are Go's, in its order, with a count for every step
+    # whether or not it removed anything (a step that failed counts 0).
+    steps: tuple[tuple[str, str, Callable[[db.Store], int]], ...] = (
         # First, so what an expiring account held goes in this same pass.
-        ("expired accounts", credentials.expire_due_accounts),
-        ("sessions", sessions.purge_expired_sessions),
-        ("login tokens", login_tokens.purge_expired_login_tokens),
-        ("api keys", api_keys.purge_dead_api_keys),
-        ("invite links", invite_links.purge_dead_invite_links),
-        ("sign-in challenges", sign_in.purge_expired_challenges),
-        ("webhook rows", webhooks.purge_webhooks),
+        ("expired accounts", "expired {} accounts", credentials.expire_due_accounts),
+        ("sessions", "removed {} sessions", sessions.purge_expired_sessions),
+        ("login tokens", "{} login links", login_tokens.purge_expired_login_tokens),
+        ("api keys", "{} keys", api_keys.purge_dead_api_keys),
+        ("invite links", "{} invite links", invite_links.purge_dead_invite_links),
+        ("sign-in challenges", "{} challenges", sign_in.purge_expired_challenges),
+        ("webhook rows", "{} webhook rows", webhooks.purge_webhooks),
     )
-    removed: list[str] = []
+    parts: list[str] = []
     errors: list[str] = []
-    for name, step in steps:
+    changed = False
+    for name, words, step in steps:
         try:
             count = step(store)
         except Exception as error:  # noqa: BLE001 -- the next step still runs
             errors.append(f"{name}: {error}")
-            continue
-        if count:
-            removed.append(f"{count} {name}")
-    note = f"removed {', '.join(removed)}" if removed else "nothing to remove"
-    if removed:
+            count = 0
+        changed = changed or count > 0
+        parts.append(words.format(count))
+    note = ", ".join(parts)
+    if changed:
         print(f"[purge] {note}", flush=True)
     return note, "; ".join(errors)
 
@@ -80,7 +83,7 @@ def scheduled_backup(store: db.Store, settings: config_live.Holder, logger: logs
         return "not due", ""
     print(f"[backup] {made.path} ({made.size} bytes), {removed} old backups removed", flush=True)
     logger.system(logs.LEVEL_INFO, "scheduled backup written", {"path": str(made.path), "bytes": made.size, "removed": removed})
-    return f"wrote {made.path.name}", ""
+    return f"wrote {made.path.name}, removed {removed} old", ""
 
 
 def sweep_files(store: db.Store, settings: config_live.Holder) -> tuple[str, str]:

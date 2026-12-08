@@ -369,9 +369,10 @@ class DeliveryNotFailed(Exception):
 def resend_delivery(store: Store, webhook_id: str, delivery_id: str) -> bool:
     """Queue a delivery that was given up on for another go, once the receiver
     is fixed. False when the endpoint has no such delivery. A new row, so the
-    failed attempts stay listed, but the same body, so its id still names one
-    event: a receiver that handled the event and only failed to answer can
-    tell this is the same one again."""
+    failed attempts stay listed, but the same body, so the payload's id still
+    names one event (this row's own id, and X-Webhook-Delivery, are new): a
+    receiver that handled the event and only failed to answer can tell this
+    is the same one again by that payload id."""
     record = store.get(BUCKET_WEBHOOK_DELIVERIES, delivery_id)
     if record is None:
         return False
