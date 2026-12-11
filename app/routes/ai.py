@@ -27,7 +27,7 @@ from app.models import users
 from app.providers import BY_ID, KEYED, PROVIDERS, offered
 from app.providers import run as ai_run
 from app.providers.base import FAIL_KEY, ProviderError
-from app.routes.helpers import DateTime, Refused, get_config, get_store, restore_refusal, run
+from app.routes.helpers import DateTime, Refused, get_store, restore_refusal, run
 from app.routes.logs import audit
 
 KeyedProvider = Literal["gemini", "openai", "meta", "replicate", "fal"]
@@ -185,7 +185,7 @@ async def _checked(provider_id: str, key: str) -> tuple[bool, str]:
 async def set_own_key(request: Request, body: SetKey) -> AiStatus:
     checked, note = await _checked(body.provider, body.key)
     user_id = actor_from(request).user.id
-    models.put_key(get_store(request), get_config(request).secret_key, models.user_slot(user_id, body.provider), body.provider, user_id, body.key, user_id, checked, note)
+    models.put_key(get_store(request), models.user_slot(user_id, body.provider), body.provider, user_id, body.key, user_id, checked, note)
     audit(request, KIND_ADMIN, "own AI key added", {"provider": body.provider})
     return status_of(request)
 
@@ -222,7 +222,8 @@ def restore_own_key(request: Request, body: ProviderPath) -> AiStatus:
     return status_of(request)
 
 
-# -- the owner's side -------------------------------------------------------
+# -- the owner's side: the shared keys are the owner's bill, so these stay
+# owner-only (RequireOwner), never an instance admin's -----------------------
 
 
 class SharedKey(Reply):
@@ -295,7 +296,7 @@ def get_owner_view(request: Request) -> OwnerAi:
 async def set_shared_key(request: Request, body: SetKey) -> OwnerAi:
     checked, note = await _checked(body.provider, body.key)
     owner_id = actor_from(request).user.id
-    models.put_key(get_store(request), get_config(request).secret_key, models.server_slot(body.provider), body.provider, None, body.key, owner_id, checked, note)
+    models.put_key(get_store(request), models.server_slot(body.provider), body.provider, None, body.key, owner_id, checked, note)
     audit(request, KIND_ADMIN, "shared AI key added", {"provider": body.provider})
     return owner_view(request)
 
@@ -491,7 +492,7 @@ async def _refuse_model_errors(call, *args):  # noqa: ANN001, ANN002, ANN202
 )
 async def refresh_models(request: Request, body: ModelProvider) -> OwnerModels:
     provider = BY_ID[body.provider]
-    changes = await _refuse_model_errors(ai_models.refresh, get_store(request), get_config(request).secret_key, provider, actor_from(request).user.id)
+    changes = await _refuse_model_errors(ai_models.refresh, get_store(request), provider, actor_from(request).user.id)
     return models_view(request, changes)
 
 
@@ -508,7 +509,7 @@ async def add_model(request: Request, body: ModelPick) -> OwnerModels:
         found = ai_models.lookup(ai_models.state_of(store, provider.id), provider, body.model)
     except ai_models.ModelError as error:
         raise Refused(400, str(error)) from None
-    key = await _refuse_model_errors(ai_models.key_for, store, get_config(request).secret_key, provider, actor_from(request).user.id)
+    key = await _refuse_model_errors(ai_models.key_for, store, provider, actor_from(request).user.id)
     model = await _refuse_model_errors(provider.describe, key, found)
     ai_models.add(store, provider.id, model)
     audit(request, KIND_ADMIN, "AI model added", {"provider": provider.id, "model": model.id})
@@ -544,7 +545,7 @@ async def test_model(request: Request, body: ModelPick) -> OwnerModels:
     model = next((each for each, _ in state.every(provider) if each.id == body.model), None)
     if model is None:
         raise Refused(404, f"{provider.label} has no model called {body.model} here")
-    key = await _refuse_model_errors(ai_models.key_for, store, get_config(request).secret_key, provider, actor_from(request).user.id)
+    key = await _refuse_model_errors(ai_models.key_for, store, provider, actor_from(request).user.id)
     ok, note = await run(ai_models.run_test, provider, model, key)
     ai_models.save_test(store, provider.id, model.id, ok, note)
     audit(request, KIND_ADMIN, "AI model tested", {"provider": provider.id, "model": model.id, "ok": ok})

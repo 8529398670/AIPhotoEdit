@@ -88,7 +88,7 @@ class InsertRouteTest(RoutesTestCase):
         patcher = mock.patch.object(self.app.state.edits, "submit")
         patcher.start()
         self.addCleanup(patcher.stop)
-        ai_keys.put_key(self.store, self.cfg.secret_key, ai_keys.server_slot("gemini"), "gemini", None, "test-key-12345", self.owner.id, True)
+        ai_keys.put_key(self.store, ai_keys.server_slot("gemini"), "gemini", None, "test-key-12345", self.owner.id, True)
         self.group = self.photo("Group")
         self.person = self.photo("Aunt May")
 
@@ -123,7 +123,7 @@ class InsertRouteTest(RoutesTestCase):
         self.assertEqual(status, 404)
 
     def test_a_one_photo_model_is_refused_for_insert(self) -> None:
-        ai_keys.put_key(self.store, self.cfg.secret_key, ai_keys.server_slot("fal"), "fal", None, "test-key-12345", self.owner.id, True)
+        ai_keys.put_key(self.store, ai_keys.server_slot("fal"), "fal", None, "test-key-12345", self.owner.id, True)
         status, reply = self.call("POST", f"/api/photos/{self.group.id}/edits", key=self.admin_key, body={
             "version_id": self.group.current, "provider": "fal", "model": "fal-ai/flux-pro/kontext",
             "mode": "insert", "inputs": [self.person_ref()], "box": BOX,

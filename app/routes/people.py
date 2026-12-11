@@ -146,7 +146,7 @@ def _list(request: Request) -> PeopleReply:
     named.sort(key=lambda row: row.name.lower())
     suggested.sort(key=lambda row: -row.faces)
     return PeopleReply(
-        on=queue.on, off_reason=queue.off_reason, waiting=len(queue.waiting()) if queue.on else 0,
+        on=queue.on, off_reason=queue.off_reason, waiting=len(queue.waiting(get_store(request))) if queue.on else 0,
         people=named + suggested, others=others,
     )
 
@@ -345,7 +345,7 @@ async def add_photos(request: Request, body: AddPhotos) -> AddPhotosReply:
         claims = []
         for photo in photos:
             try:
-                queue.scan_now(photo)
+                queue.scan_now(store, photo)
             except face_engine.FacesOff as error:
                 raise Refused(409, str(error)) from None
             with queue.lock:

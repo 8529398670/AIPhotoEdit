@@ -16,6 +16,12 @@ Decided in the interview on 2026-11-29.
   and its versions until it goes into an album or gets a share link.
 - **Outside services:** the provider is always shown beside the prompt, so people
   can see where a photo goes. There's no extra consent step.
+- **Instances:** one server can host several groups, each a closed world with
+  its own accounts, photos, people, AI keys, presets and log, under
+  `instances/<id>/` in the app directory. The owner creates them and appoints
+  their instance admins; the background edit, face and batch work runs in each
+  instance's own database. Batches stay the owner's alone, since they read
+  this machine's disk.
 
 ## Providers and keys
 
@@ -26,10 +32,13 @@ Decided in the interview on 2026-11-29.
   non-AI steps.
 - **The provider picker is always visible** next to the prompt (provider, then model).
 - **Keys:** the owner adds server keys per provider and chooses who may use them.
+  Each instance has its own; they are the owner's bill, so instance admins
+  cannot set them.
   Anyone can add their own key for a provider, and it is used in place of the
   server's. Keys are stored encrypted like every record.
 - **Allowance:** each user gets a **monthly AI-edit count** on the server's keys,
-  set per user by the owner. Edits on a person's own key don't count against it.
+  set per user by the owner, who is the only one unlimited. Edits on a person's
+  own key don't count against it.
   PhotoCraft edits are free.
 
 ## Editing
@@ -41,7 +50,8 @@ Decided in the interview on 2026-11-29.
   variations shown side by side. The person keeps the ones they want.
 - **Other ways to edit:**
   - **One-tap presets:** saved prompts such as "Christmas background" or "Fix
-    lighting". The owner keeps a shared list, and anyone can save their own.
+    lighting". The owner or an instance admin keeps a shared list, and anyone
+    can save their own.
   - **Add a second photo** to an edit: a person to insert, or a background to use.
   - **Crop / rotate / resize**, done locally with no AI.
 - Not now: painting a mask.

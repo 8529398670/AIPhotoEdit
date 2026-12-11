@@ -20,12 +20,16 @@ The product brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 - Branching history: each edit records its prompt, provider, model and inputs.
   Edit from any version; other lines stay as branches.
 - Prompt editing with one to four results shown side by side, "Keep this" and
-  "More like this", and one-tap presets (a shared list kept by the owner plus
-  personal ones).
+  "More like this", and one-tap presets (a shared list kept by the owner or
+  an instance admin, plus personal ones).
 - Local crop, rotate, flip and resize in the browser, saved as new versions.
-- Shared server API keys per provider (owner-managed) and personal keys, which
-  take precedence; a monthly AI-edit allowance per user on the shared keys.
+- Shared server API keys per provider (owner-managed, per instance) and
+  personal keys, which take precedence; a monthly AI-edit allowance per user
+  on the shared keys.
 - Model lists refreshed automatically by a daily job, with owner overrides.
+- Instances: one server hosts several isolated groups, each with its own
+  accounts, photos, people, AI keys and log (`instances/<id>/` under the app
+  directory). The owner creates them on the Instances screen.
 - Link-based login (one-time, multi-use or expiring), invite links with PINs,
   optional password login, optional two-factor sign-in, API keys and an MCP
   endpoint.

@@ -83,7 +83,7 @@ def cutout_choices(store: Store, user_id: int) -> list[tuple[Provider, Model]]:
 
 
 def edit(
-    store: Store, secret_key: str, user_id: int, provider_id: str, model_id: str, prompt: str, images: list[Image], count: int = 1,
+    store: Store, user_id: int, provider_id: str, model_id: str, prompt: str, images: list[Image], count: int = 1,
     on_start: Callable[[str, str], None] | None = None,
     on_result: Callable[[Image], None] | None = None,
     stop: Callable[[], bool] | None = None,
@@ -104,7 +104,7 @@ def edit(
     try:
         if on_start is not None:
             on_start(choice.source, month)
-        key = ai_keys.open_key(choice.key, secret_key) if choice.key is not None else ""
+        key = ai_keys.open_key(store, choice.key) if choice.key is not None else ""
         for index in range(count):
             if index and stop is not None and stop():
                 break

@@ -236,11 +236,11 @@ class Image:
     height: int
 
 
-def image_type(cfg: Config, file: files.File) -> str | None:
+def image_type(store: Store, file: files.File) -> str | None:
     """What the file's first bytes say it is, by decrypting its first piece."""
     if file.chunks == 0:
         return None
-    reader = files.FileReader(cfg, file)
+    reader = files.FileReader(store, file)
     try:
         head = next(iter(reader), b"")
     finally:
@@ -261,7 +261,7 @@ def check_image(store: Store, cfg: Config, user_id: int, image: Image) -> tuple[
         ):
             raise BadImageError()
         try:
-            kind = image_type(cfg, file)
+            kind = image_type(store, file)
         except files.FileMissingError:
             raise BadImageError() from None
         if kind is None:

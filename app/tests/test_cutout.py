@@ -29,7 +29,7 @@ def reply(body: object) -> http.Reply:
 class CutoutTest(RoutesTestCase):
     def put_key(self, provider: str, user_id: int | None = None) -> None:
         slot = ai_keys.user_slot(user_id, provider) if user_id else ai_keys.server_slot(provider)
-        ai_keys.put_key(self.store, self.cfg.secret_key, slot, provider, user_id, "test-key-12345", self.owner.id, True)
+        ai_keys.put_key(self.store, slot, provider, user_id, "test-key-12345", self.owner.id, True)
 
     def installed(self, yes: bool):  # noqa: ANN201
         return mock.patch.object(photocraft, "cli_path", return_value="/bin/photocraft-cli" if yes else None)
@@ -62,7 +62,7 @@ class CutoutTest(RoutesTestCase):
         record = files.get_file(self.store, stored.file_id)
         self.assertIsNotNone(record)
         self.assertEqual(record.type, "image/png")
-        self.assertEqual(Pil.open(io.BytesIO(files.read_bytes(self.cfg, record))).mode, "RGBA")
+        self.assertEqual(Pil.open(io.BytesIO(files.read_bytes(self.store, record))).mode, "RGBA")
 
 
 class OutputShapeTest(RoutesTestCase):
@@ -109,9 +109,9 @@ class OutputShapeTest(RoutesTestCase):
 
     def test_gemini_joins_the_choices_and_openai_never_does(self) -> None:
         with mock.patch.object(photocraft, "cli_path", return_value=None):
-            ai_keys.put_key(self.store, self.cfg.secret_key, ai_keys.server_slot("gemini"), "gemini", None, "test-key-12345", self.owner.id, True)
+            ai_keys.put_key(self.store, ai_keys.server_slot("gemini"), "gemini", None, "test-key-12345", self.owner.id, True)
             slot = ai_keys.user_slot(self.user.id, "openai")
-            ai_keys.put_key(self.store, self.cfg.secret_key, slot, "openai", self.user.id, "test-key-12345", self.owner.id, True)
+            ai_keys.put_key(self.store, slot, "openai", self.user.id, "test-key-12345", self.owner.id, True)
             self.assertEqual([p.id for p, _ in ai_run.cutout_choices(self.store, self.user.id)], ["gemini"])
 
     def test_green_is_keyed_out_and_the_person_kept(self) -> None:

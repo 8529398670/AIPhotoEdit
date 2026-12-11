@@ -169,7 +169,8 @@ def start_edit(request: Request, body: StartEdit) -> EditJob:
         )
     except edits.TooManyEditsError as error:
         raise Refused(409, str(error)) from None
-    request.app.state.edits.submit(job.id)
+    # Named by its scope too: the queue runs it in this request's database.
+    request.app.state.edits.submit(store.scope, job.id)
     audit(request, KIND_ADMIN, "AI edit asked for", {"photo_id": photo.id, "edit_id": job.id, "provider": provider.id, "count": body.count, "mode": body.mode})
     return job_row(job)
 

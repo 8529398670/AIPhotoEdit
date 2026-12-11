@@ -240,12 +240,12 @@ def lookup(state: State, provider: Provider, model_id: str) -> Found:
     return next((each for each in state.found if each.id == model_id), Found(model_id, model_id))
 
 
-def key_for(store: Store, secret_key: str, provider: Provider, owner_id: int) -> str:
+def key_for(store: Store, provider: Provider, owner_id: int) -> str:
     """The key a refresh or test uses: the shared one, else the owner's own."""
     key = ai_keys.server_keys(store).get(provider.id) or ai_keys.own_keys(store, owner_id).get(provider.id)
     if key is None:
         raise ModelError(f"add a {provider.label} key first: the list comes from the service, through a key")
-    return ai_keys.open_key(key, secret_key)
+    return ai_keys.open_key(store, key)
 
 
 def test_image() -> Image:
@@ -328,13 +328,13 @@ def keep_current(store: Store, provider: Provider, key: str) -> list[str]:
     return changes
 
 
-def refresh(store: Store, secret_key: str, provider: Provider, owner_id: int) -> list[str]:
+def refresh(store: Store, provider: Provider, owner_id: int) -> list[str]:
     """Asks the service for its list now and keeps the models current.
     Raises ModelError for no key, or a service that failed (saved as
     refresh_error)."""
     if not provider.can_discover:
         raise ModelError(f"{provider.label} has no list to refresh")
-    key = key_for(store, secret_key, provider, owner_id)
+    key = key_for(store, provider, owner_id)
     try:
         found = provider.discover(key)
     except ProviderError as error:
@@ -344,8 +344,9 @@ def refresh(store: Store, secret_key: str, provider: Provider, owner_id: int) ->
     return keep_current(store, provider, key)
 
 
-def refresh_all(store: Store, secret_key: str) -> tuple[str, str]:
-    """The daily job: every service with a key."""
+def refresh_all(store: Store) -> tuple[str, str]:
+    """The daily job: every service with a key. Run once per database
+    (housekeeping.per_scope), each with its own keys."""
     from app.models import users
 
     owner_id = users.get_owner_id(store)
@@ -354,7 +355,7 @@ def refresh_all(store: Store, secret_key: str) -> tuple[str, str]:
         if not provider.can_discover:
             continue
         try:
-            changes += refresh(store, secret_key, provider, owner_id or 0)
+            changes += refresh(store, provider, owner_id or 0)
         except ModelError as error:
             if "add a" not in str(error):
                 failed.append(f"{provider.label}: {error}")

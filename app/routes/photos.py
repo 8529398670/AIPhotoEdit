@@ -441,7 +441,7 @@ def _open_image(request: Request, body: VersionImage) -> tuple[file_models.FileR
     if file is None or file.state != file_models.READY:
         raise Refused(404, str(models.NoSuchVersionError()))
     try:
-        reader = file_models.FileReader(get_config(request), file)
+        reader = file_models.FileReader(get_store(request), file)
     except file_models.FileMissingError:
         print(f"[photos] file {file.id} has a record but not the right data on disk", flush=True)
         raise Refused(404, str(models.NoSuchVersionError())) from None

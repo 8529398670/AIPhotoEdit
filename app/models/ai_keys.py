@@ -134,15 +134,17 @@ def hint_of(value: str) -> str:
     return value[-4:]
 
 
-def put_key(store: Store, secret_key: str, slot: str, provider: str, user_id: int | None, value: str, actor_id: int, checked: bool, note: str = "") -> Key:
+def put_key(store: Store, slot: str, provider: str, user_id: int | None, value: str, actor_id: int, checked: bool, note: str = "") -> Key:
     """Adds or replaces the key in a slot. Replacing is final, like rotating
-    a password: the old one is not kept."""
+    a password: the old one is not kept. Sealed under store.root, the root key
+    of the database it is stored in (its instance's own), so a key copied to
+    another instance does not open there."""
     if not valid_key(value):
         raise BadKeyError()
     key = Key(
         provider=provider,
         user_id=user_id,
-        secret=encryption.xchacha_encrypt_string(encryption.subkey(secret_key, encryption.PURPOSE_AI_KEYS), value),
+        secret=encryption.xchacha_encrypt_string(encryption.subkey(store.root, encryption.PURPOSE_AI_KEYS), value),
         hint=hint_of(value),
         created_at=utc_now(),
         created_by=actor_id,
@@ -161,8 +163,10 @@ def get_key(store: Store, slot: str) -> Key | None:
     return Key.from_record(record)
 
 
-def open_key(key: Key, secret_key: str) -> str:
-    return encryption.xchacha_decrypt_string(encryption.subkey(secret_key, encryption.PURPOSE_AI_KEYS), key.secret)
+def open_key(store: Store, key: Key) -> str:
+    """The key in the clear. store is the database key was read from: it was
+    sealed under that database's root key (see put_key)."""
+    return encryption.xchacha_decrypt_string(encryption.subkey(store.root, encryption.PURPOSE_AI_KEYS), key.secret)
 
 
 def mark_checked(store: Store, slot: str) -> None:
@@ -236,7 +240,20 @@ def set_monthly(store: Store, user_id: int, monthly: int | None) -> None:
         store.put(BUCKET_AI_USAGE, f"limit:{user_id}", {"monthly": monthly})
 
 
+def keeps_instance(store: Store, user_id: int) -> bool:
+    """Whether this account keeps this instance's shared presets: the owner
+    (as the instance's seat) or an instance admin. Not the shared AI keys or
+    allowances: those are the owner's bill, so only the owner keeps them and
+    only the owner is unlimited (see unlimited)."""
+    if users.get_owner_id(store) == user_id:
+        return True
+    user = users.get_user(store, user_id)
+    return user is not None and user.is_instance_admin and not user.disabled
+
+
 def unlimited(store: Store, user_id: int) -> bool:
+    """Only the owner (as the instance's seat): the shared keys are the
+    owner's bill, so an instance admin has an allowance like anyone else."""
     return users.get_owner_id(store) == user_id
 
 

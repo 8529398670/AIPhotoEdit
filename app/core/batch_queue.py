@@ -7,6 +7,10 @@ The database is the queue: a batch is queued or scanning until its scan
 finishes, so a scan the server stopped in the middle carries on at the next
 start, skipping what it already did. Nothing here may take the server down:
 whatever one image raises is recorded on it and the rest carry on.
+
+Each instance has its own database: a sweep visits every one in turn, with
+that database borrowed from the instance manager, and a batch's images and
+faces go only into the database the batch is in.
 """
 from __future__ import annotations
 
@@ -14,7 +18,7 @@ import io
 import threading
 import traceback
 
-from app.core import encryption, faces
+from app.core import encryption, faces, instances
 from app.core.db import BUCKET_BATCHES, Store
 from app.core.face_queue import FaceQueue
 from app.core.layout import in_container
@@ -33,8 +37,8 @@ def available() -> bool:
 
 
 class BatchQueue:
-    def __init__(self, store: Store, face_queue: FaceQueue) -> None:
-        self.store = store
+    def __init__(self, manager: instances.Manager, face_queue: FaceQueue) -> None:
+        self.manager = manager
         self.faces = face_queue
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -63,47 +67,55 @@ class BatchQueue:
             self._wake.wait(SWEEP_SECONDS)
             self._wake.clear()
 
-    def waiting(self) -> list[batches.Batch]:
+    def waiting(self, store: Store) -> list[batches.Batch]:
         return [
-            batches.Batch.from_record(record) for _, record in self.store.all(BUCKET_BATCHES)
+            batches.Batch.from_record(record) for _, record in store.all(BUCKET_BATCHES)
             if record.get("status") in (batches.STATUS_QUEUED, batches.STATUS_SCANNING)
         ]
 
     def sweep(self) -> None:
-        for batch in self.waiting():
+        """Scan what is waiting, in every database. One database failing is
+        logged and the others are still swept."""
+        failures = self.manager.each_scope(lambda scope, store: self.sweep_store(store))
+        for scope, error in failures.items():
+            print(f"[batches] sweep of {scope} broke: {error!r}", flush=True)
+
+    def sweep_store(self, store: Store) -> None:
+        """sweep for one database."""
+        for batch in self.waiting(store):
             if self._stop.is_set():
                 return
             try:
-                self.scan(batch)
+                self.scan(store, batch)
             except faces.FacesOff as error:
-                batches.set_progress(self.store, batch.id, status=batches.STATUS_FAILED, error=str(error))
+                batches.set_progress(store, batch.id, status=batches.STATUS_FAILED, error=str(error))
             except Exception as error:  # noqa: BLE001 -- one broken batch must not stop the rest
-                print(f"[batches] batch {batch.id} broke: {error!r}\n{traceback.format_exc()}", flush=True)
-                batches.set_progress(self.store, batch.id, status=batches.STATUS_FAILED, error=f"the scan stopped: {error}")
+                print(f"[batches] batch {batch.id} of {store.scope} broke: {error!r}\n{traceback.format_exc()}", flush=True)
+                batches.set_progress(store, batch.id, status=batches.STATUS_FAILED, error=f"the scan stopped: {error}")
 
-    def _still_wanted(self, batch_id: str) -> bool:
-        current = batches.get_batch(self.store, batch_id)
+    def _still_wanted(self, store: Store, batch_id: str) -> bool:
+        current = batches.get_batch(store, batch_id)
         return current is not None and current.status == batches.STATUS_SCANNING and not self._stop.is_set()
 
-    def scan(self, batch: batches.Batch) -> None:
+    def scan(self, store: Store, batch: batches.Batch) -> None:
         if not self.faces.on:
             raise faces.FacesOff(self.faces.off_reason or "faces are not being found on this server")
         on_disk = batches.walk(batch)
-        known = {image.path: image for image in batches.images_of(self.store, batch.id)}
+        known = {image.path: image for image in batches.images_of(store, batch.id)}
         gone = {image.id for path, image in known.items() if path not in on_disk}
         if gone:
             with self.faces.lock:
-                people.forget_images(self.store, batch.user_id, gone)
-            batches.drop_images(self.store, gone)
+                people.forget_images(store, batch.user_id, gone)
+            batches.drop_images(store, gone)
         todo = [
             (path, stat) for path, stat in on_disk.items()
             if path not in known or known[path].size != stat.st_size or known[path].mtime != stat.st_mtime
         ]
-        batches.set_progress(self.store, batch.id, status=batches.STATUS_SCANNING, error="",
+        batches.set_progress(store, batch.id, status=batches.STATUS_SCANNING, error="",
                              total=len(todo), done=0, images=len(on_disk))
         done = 0
         for start in range(0, len(todo), CHUNK):
-            if not self._still_wanted(batch.id):
+            if not self._still_wanted(store, batch.id):
                 return
             chunk = todo[start:start + CHUNK]
             scanned: list[tuple[batches.BatchImage, bytes]] = []
@@ -130,13 +142,13 @@ class BatchQueue:
                 image.scanned_at = utc_now()
                 scanned.append((image, thumb))
             with self.faces.lock:
-                people.add_faces_many(self.store, batch.user_id, found, batch_id=batch.id, scope=batch.scope)
-            batches.save_images(self.store, scanned)
+                people.add_faces_many(store, batch.user_id, found, batch_id=batch.id, scope=batch.scope)
+            batches.save_images(store, scanned)
             done += len(chunk)
-            batches.set_progress(self.store, batch.id, done=done)
-        count = sum(image.faces for image in batches.images_of(self.store, batch.id))
-        if self._still_wanted(batch.id):
-            batches.set_progress(self.store, batch.id, status=batches.STATUS_DONE, faces=count, scanned_at=utc_now())
+            batches.set_progress(store, batch.id, done=done)
+        count = sum(image.faces for image in batches.images_of(store, batch.id))
+        if self._still_wanted(store, batch.id):
+            batches.set_progress(store, batch.id, status=batches.STATUS_DONE, faces=count, scanned_at=utc_now())
 
     @staticmethod
     def _new_id() -> str:

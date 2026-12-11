@@ -1,6 +1,7 @@
 """Presets: saved prompts shown as buttons beside the prompt box. See
 app/models/presets.py. Everyone sees the shared list and their own; anyone
-keeps their own; only the owner, from a browser, changes the shared list.
+keeps their own; only the owner or an instance admin, from a browser, changes
+the shared list of their instance.
 """
 from __future__ import annotations
 
@@ -9,11 +10,11 @@ from typing import Annotated, ClassVar
 from msgspec import Meta
 from starlette.requests import Request
 
-from app.apidocs import OWNER, PATH, Reply, route
+from app.apidocs import INSTANCE_ADMIN, PATH, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
-from app.models import RestoreError, to_iso, users
+from app.models import RestoreError, ai_keys, to_iso
 from app.models import presets as models
 from app.routes.helpers import DateTime, Refused, get_store, restore_refusal
 from app.routes.logs import audit
@@ -31,7 +32,7 @@ class Preset(Reply):
 class PresetsReply(Reply):
     api_name: ClassVar[str] = "Presets"
     presets: Annotated[list[Preset], Meta(description="The shared ones, then yours, each oldest first.")]
-    can_share: Annotated[bool, Meta(description="Whether you keep the shared list (you are the owner).")]
+    can_share: Annotated[bool, Meta(description="Whether you keep the shared list (you are the owner or an instance admin).")]
 
 
 def _row(preset: models.Preset) -> Preset:
@@ -43,7 +44,7 @@ def _list(request: Request) -> PresetsReply:
     user_id = actor_from(request).user.id
     return PresetsReply(
         presets=[_row(preset) for preset in models.list_presets(store, user_id)],
-        can_share=users.get_owner_id(store) == user_id,
+        can_share=ai_keys.keeps_instance(store, user_id),
     )
 
 
@@ -139,7 +140,7 @@ def _shared(request: Request, preset_id: str, deleted: bool) -> models.Preset:
 
 @route(
     "POST /api/owner/presets", summary="Add a shared preset",
-    tag="Presets", role=OWNER, status=201, errors=(409,),
+    tag="Presets", role=INSTANCE_ADMIN, status=201, errors=(409,),
     description=f"A preset on everyone's list. Up to {models.MAX_SHARED}.",
     reply_description="Created",
 )
@@ -154,7 +155,7 @@ def create_shared(request: Request, body: NewPreset) -> PresetsReply:
 
 @route(
     "POST /api/owner/presets/{preset_id}/delete", summary="Delete a shared preset",
-    tag="Presets", role=OWNER,
+    tag="Presets", role=INSTANCE_ADMIN,
     description="Takes it off everyone's list. It can be put back for a few minutes.",
 )
 def delete_shared(request: Request, body: PresetPath) -> PresetsReply:
@@ -166,7 +167,7 @@ def delete_shared(request: Request, body: PresetPath) -> PresetsReply:
 
 @route(
     "POST /api/owner/presets/{preset_id}/restore", summary="Put back a shared preset",
-    tag="Presets", role=OWNER,
+    tag="Presets", role=INSTANCE_ADMIN,
     description="Undo for deleting a shared preset, within a few minutes of it.",
 )
 def restore_shared(request: Request, body: PresetPath) -> PresetsReply:
