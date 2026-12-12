@@ -532,3 +532,202 @@ def _release(store: Store, file_id: str) -> None:
             record["deleted_by"] = None
 
     store.update_value(BUCKET_FILES, file_id, mutate)
+
+
+# --- copying and mirroring a person's photos (app/models/user_data.py) --------
+#
+# A photo's images are files of purpose "photo" that the photo has taken
+# (photo_id). The template's files part leaves those out (user_data_files.py,
+# mirror_files.py), so they travel only with their photo: each copied version
+# gets its own copy of its image and thumbnail, sealed again under a new key and
+# taken by the new photo. Version ids stay as they are, which keeps a face
+# scan's version_id and a mirror's matching of versions simple.
+
+
+def _copy_image(tx: Transaction, source_id: str, user_id: int, photo_id: str, dry_run: bool, undo: Any) -> str | None:
+    """A new file of user_id's, taken by photo_id, with source_id's bytes; None
+    when the source's bytes are missing. A dry run checks the bytes are there
+    and writes none."""
+    from app.core import config_secret
+    from app.models.user_data_files import _copy_bytes, _remove_bytes
+
+    store = tx.store
+    record = tx.get(BUCKET_FILES, source_id)
+    if record is None:
+        return None
+    source = files.File.from_record(record)
+    made = files.File(
+        id=encryption.url_token(12),
+        user_id=user_id,
+        name=source.name,
+        type=source.type,
+        size=source.size,
+        chunks=source.chunks,
+        received=source.chunks,
+        state=files.READY,
+        key=encryption.xchacha_encrypt_string(encryption.subkey(store.root, encryption.PURPOSE_FILES), config_secret.generate_secret()),
+        created_at=source.created_at,
+        updated_at=utc_now(),
+        purpose=files.PURPOSE_PHOTO,
+        photo_id=photo_id,
+    )
+    if dry_run:
+        try:
+            if files.finished_path(store, source.id).stat().st_size != source.sealed_size:
+                return None
+        except FileNotFoundError:
+            return None
+    else:
+        try:
+            _copy_bytes(store, source, made)
+        except files.FileMissingError:
+            return None
+        undo(lambda made_id=made.id: _remove_bytes(store, made_id))
+    tx.put(BUCKET_FILES, made.id, made.to_record())
+    return made.id
+
+
+def _remap_place(version: Record, other_photo: Any) -> None:
+    """A placed version names the photo its cutout came from: point it at that
+    photo's copy when there is one."""
+    inputs = (version.get("place") or {}).get("inputs")
+    if isinstance(inputs, list):
+        for item in inputs:
+            if isinstance(item, dict) and item.get("photo_id"):
+                found = other_photo(str(item["photo_id"]))
+                if found is not None:
+                    item["photo_id"] = found
+
+
+def copy_photos(tx: Transaction, from_user: Any, to_user: Any, ids: Any, options: Any) -> Any:
+    """The photos part of a copy: every live photo of from_user's, with its
+    live versions and their images. A title the target has follows the clash
+    rule (merge is suffix: two photos are never one). A photo whose original's
+    image is missing is skipped; a later version whose image is missing is
+    left out with what grew from it."""
+    import copy as copy_module
+
+    from app.models.user_data import CLASH_SKIP, PartReport, name_key
+
+    report = PartReport()
+    theirs: list[Record] = []
+    existing: set[str] = set()
+    for _, record in tx.all(BUCKET_PHOTOS):
+        if record.get("deleted_at") is not None:
+            continue
+        if record["user_id"] == from_user.id:
+            theirs.append(record)
+        elif record["user_id"] == to_user.id:
+            existing.add(name_key(record["title"]))
+    taken = set(existing)
+    planned = {record["id"]: encryption.url_token(12) for record in theirs}
+    for record in theirs:
+        title = record["title"]
+        if name_key(title) in existing:
+            report.clash(title)
+            if options.on_name_clash == CLASH_SKIP:
+                report.skipped += 1
+                continue
+            title = options.suffixed_name(title, TITLE_MAX, lambda candidate: name_key(candidate) in taken)
+        new_id = planned[record["id"]]
+        versions: list[Record] = []
+        kept: set[str] = set()
+        for version in record["versions"]:
+            if version.get("deleted_at") is not None or (version.get("parent") and version["parent"] not in kept):
+                continue
+            made = copy_module.deepcopy(version)
+            file_id = _copy_image(tx, version["file_id"], to_user.id, new_id, options.dry_run, options.undo)
+            thumb_id = _copy_image(tx, version["thumb_id"], to_user.id, new_id, options.dry_run, options.undo) if file_id else None
+            if file_id is None or thumb_id is None:
+                continue
+            made["file_id"], made["thumb_id"] = file_id, thumb_id
+            _remap_place(made, lambda old: planned.get(old))
+            versions.append(made)
+            kept.add(version["id"])
+        if not versions or versions[0].get("parent") is not None:
+            report.skipped += 1
+            continue
+        stored = copy_module.deepcopy(record)
+        stored.update(id=new_id, user_id=to_user.id, title=title, versions=versions)
+        if stored["current"] not in kept:
+            stored["current"] = versions[0]["id"]
+        tx.put(BUCKET_PHOTOS, new_id, stored)
+        taken.add(name_key(title))
+        ids.set("photos", record["id"], new_id)
+        report.copied += 1
+    return report
+
+
+class PhotosMirror:
+    """Keeps photos in step. The engine sees a photo as one record, so a new
+    version, a delete or a rename on one side is written over the other. A
+    version the other side already has keeps its own images there; a new one
+    gets copies of the winner's."""
+
+    def fields(self) -> Any:
+        from app.models.mirrors import MirrorFields
+        from app.models.user_data import suffixed_name
+
+        def rename(name: str, source_name: str, taken: Any) -> str:
+            return suffixed_name(name, "", source_name, lambda text: len(text) <= TITLE_MAX, taken)
+
+        return MirrorFields(name_field="title", rename=rename)
+
+    def list(self, tx: Transaction, user: Any) -> dict[str, Record]:
+        return {str(record["id"]): record for _, record in tx.all(BUCKET_PHOTOS) if record["user_id"] == user.id}
+
+    def write(self, tx: Transaction, user: Any, record_id: str, record: Record, sync: Any) -> tuple[str, Record]:
+        import copy as copy_module
+
+        from app.models.mirrors import MirrorSkip
+
+        photo_id = record_id or encryption.url_token(12)
+        mine: dict[str, Record] = {}
+        if record_id:
+            current = tx.get(BUCKET_PHOTOS, record_id)
+            if current is None:
+                raise LookupError(f"photo {record_id} not found")
+            mine = {version["id"]: version for version in current["versions"]}
+        versions: list[Record] = []
+        for version in record["versions"]:
+            made = copy_module.deepcopy(version)
+            have = mine.pop(version["id"], None)
+            if have is not None:
+                made["file_id"], made["thumb_id"] = have["file_id"], have["thumb_id"]
+            else:
+                file_id = _copy_image(tx, version["file_id"], user.id, photo_id, False, sync.undo)
+                thumb_id = _copy_image(tx, version["thumb_id"], user.id, photo_id, False, sync.undo) if file_id else None
+                if file_id is None or thumb_id is None:
+                    raise MirrorSkip()
+                made["file_id"], made["thumb_id"] = file_id, thumb_id
+            _remap_place(made, lambda old: sync.other("photos", old))
+            versions.append(made)
+        stored = copy_module.deepcopy(record)
+        stored.update(id=photo_id, user_id=user.id, versions=versions)
+        tx.put(BUCKET_PHOTOS, photo_id, stored)
+        # Versions this side had that the other no longer does (its sweep
+        # removed them): their images go too.
+        _drop_images(tx, [file_id for version in mine.values() for file_id in (version["file_id"], version["thumb_id"])], sync)
+        return photo_id, stored
+
+    def delete(self, tx: Transaction, user: Any, record: Record, sync: Any) -> None:
+        tx.delete(BUCKET_PHOTOS, record["id"])
+        _drop_images(tx, [file_id for version in record["versions"] for file_id in (version["file_id"], version["thumb_id"])], sync)
+
+
+def _drop_images(tx: Transaction, file_ids: list[str], sync: Any) -> None:
+    from app.models.user_data_files import _remove_bytes
+
+    store = tx.store
+    for file_id in file_ids:
+        tx.delete(BUCKET_FILES, file_id)
+        sync.after(lambda gone=file_id: _remove_bytes(store, gone))
+
+
+def _register() -> None:
+    from app.models.user_data import register_user_data
+
+    register_user_data("photos", copy_photos, mirror=PhotosMirror())
+
+
+_register()

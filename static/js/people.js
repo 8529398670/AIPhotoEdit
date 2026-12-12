@@ -378,7 +378,7 @@ const People = {
         Dom.el( "div" , { class: "d-flex align-items-center gap-1 mt-1" , children: [
           star,
           Dom.el( "div" , { class: "small text-truncate flex-grow-1" , text: face.ignored ? I18n.get( "people.ignored" ) : name } ),
-          Dom.rowMenu( name , items ),
+          Dom.el( "div" , { attrs: { "data-write": "" } , children: [ Dom.rowMenu( name , items ) ] } ),
         ] } ),
       ] } ),
     ] } );

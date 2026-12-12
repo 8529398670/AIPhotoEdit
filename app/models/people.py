@@ -722,3 +722,96 @@ def delete_person(store: Store, user_id: int, person_id: str) -> int:
                 transaction.put(BUCKET_FACES, key, record)
         transaction.delete(BUCKET_PEOPLE, person_id)
     return regroup(store, user_id)
+
+
+# --- copying a person's people (app/models/user_data.py) ---------------------
+#
+# Faces, the people they are grouped into and the record of which photo was
+# scanned are one part, since each points at the others: a face at its photo
+# and person, a person at their chosen faces and full-body photo. Only the
+# account's own pool comes (scope ""), and only faces of photos the photos
+# part copied: a batch's faces point at images on this machine's disk, and
+# batches are not copied.
+
+
+def copy_people(tx, from_user, to_user, ids, options):  # noqa: ANN001, ANN201
+    import copy as copy_module
+
+    from app.models.user_data import CLASH_MERGE, CLASH_SKIP, PartReport, name_key
+
+    report = PartReport()
+    faces = [record for _, record in tx.all(BUCKET_FACES)
+             if record["user_id"] == from_user.id and not record.get("batch_id") and not record.get("scope")
+             and ids.get("photos", record["photo_id"]) is not None]
+    used = {record.get("person_id") for record in faces if record.get("person_id")}
+    theirs = [record for _, record in tx.all(BUCKET_PEOPLE)
+              if record["user_id"] == from_user.id and not record.get("scope") and record["id"] in used]
+    named: dict[str, str] = {}
+    for _, record in tx.all(BUCKET_PEOPLE):
+        if record["user_id"] == to_user.id and not record.get("scope") and record.get("name"):
+            named[name_key(record["name"])] = record["id"]
+    taken = set(named)
+
+    person_map: dict[str, str] = {}
+    made_people: dict[str, Record] = {}
+    for record in theirs:
+        name = record.get("name", "")
+        if name and name_key(name) in named:
+            report.clash(name)
+            if options.on_name_clash == CLASH_SKIP:
+                report.skipped += 1
+                continue  # their faces come unassigned, for the next regroup
+            if options.on_name_clash == CLASH_MERGE:
+                person_map[record["id"]] = named[name_key(name)]
+                report.merged += 1
+                continue
+            name = options.suffixed_name(name, NAME_MAX, lambda candidate: name_key(candidate) in taken)
+        if name:
+            taken.add(name_key(name))
+        made = copy_module.deepcopy(record)
+        made.update(id=encryption.url_token(12), user_id=to_user.id, name=name)
+        person_map[record["id"]] = made["id"]
+        made_people[record["id"]] = made
+        report.copied += 1
+
+    face_map: dict[str, str] = {}
+    for record in faces:
+        made = copy_module.deepcopy(record)
+        made.update(
+            id=encryption.url_token(12), user_id=to_user.id, photo_id=ids.get("photos", record["photo_id"]),
+            person_id=person_map.get(record.get("person_id", ""), ""),
+            not_people=[person_map[each] for each in record.get("not_people") or [] if each in person_map],
+        )
+        if not made["person_id"]:
+            made["pinned"] = False
+        face_map[record["id"]] = made["id"]
+        tx.put(BUCKET_FACES, made["id"], made)
+        ids.set("faces", record["id"], made["id"])
+
+    for old_id, made in made_people.items():
+        made["refs"] = [face_map[each] for each in made.get("refs") or [] if each in face_map]
+        body = made.get("body")
+        if isinstance(body, dict):
+            photo = ids.get("photos", body.get("photo_id"))
+            made["body"] = {**body, "photo_id": photo} if photo is not None else None
+        tx.put(BUCKET_PEOPLE, made["id"], made)
+        ids.set("people", old_id, made["id"])
+
+    for key, record in tx.all(BUCKET_FACE_SCANS):
+        photo = ids.get("photos", key)
+        if record.get("user_id") == from_user.id and photo is not None:
+            tx.put(BUCKET_FACE_SCANS, photo, {**record, "photo_id": photo, "user_id": to_user.id})
+    return report
+
+
+def _register() -> None:
+    from app.models import photos  # noqa: F401 -- its part comes first: faces point at photos
+    from app.models.user_data import register_user_data
+
+    register_user_data(
+        "people", copy_people,
+        not_mirrored="found again: the copies of mirrored photos are scanned for faces on their own, and each account names its own people",
+    )
+
+
+_register()

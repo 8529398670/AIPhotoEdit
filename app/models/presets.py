@@ -181,3 +181,14 @@ def sweep_presets(store: Store, accounts: set[int]) -> int:
             store.delete(BUCKET_PRESETS, key)
             removed += 1
     return removed
+
+
+def _register() -> None:
+    """A person's own presets go with a copy and a mirror, labels by the clash
+    rule. The shared list (user_id None) is everyone's and is never touched."""
+    from app.models.user_data import register_user_data_records
+
+    register_user_data_records("presets", BUCKET_PRESETS, name_field="label", name_max=LABEL_MAX)
+
+
+_register()

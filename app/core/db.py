@@ -76,6 +76,12 @@ BUCKET_FACE_SCANS = "face_scans"
 BUCKET_BATCHES = "batches"
 BUCKET_BATCH_IMAGES = "batch_images"
 BUCKET_BATCH_THUMBS = "batch_thumbs"
+# Read-only links to one account. See app/models/view_links.py.
+BUCKET_VIEW_LINKS = "view_links"
+# Copies of one account's data kept in another, and which record is whose.
+# See app/models/mirrors.py.
+BUCKET_MIRRORS = "mirrors"
+BUCKET_MIRROR_LINKS = "mirror_links"
 # The instance registry. Only control.db writes it; it exists, empty, in every
 # database so all of them have one shape. See app/core/instances.py.
 BUCKET_INSTANCES = "instances"
@@ -105,6 +111,9 @@ BUCKETS = (
     BUCKET_BATCHES,
     BUCKET_BATCH_IMAGES,
     BUCKET_BATCH_THUMBS,
+    BUCKET_VIEW_LINKS,
+    BUCKET_MIRRORS,
+    BUCKET_MIRROR_LINKS,
     BUCKET_INSTANCES,
     BUCKET_META,
 )

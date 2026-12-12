@@ -313,3 +313,12 @@ def sweep_edits(store: Store) -> int:
             store.delete(BUCKET_EDITS, key)
             removed += 1
     return removed
+
+
+def _register() -> None:
+    from app.models.user_data import register_user_data_not_copied
+
+    register_user_data_not_copied("ai_edits", "a log of AI requests: what they made is already in the copied photos' versions")
+
+
+_register()

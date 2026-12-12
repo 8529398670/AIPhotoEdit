@@ -13,8 +13,9 @@ from typing import Callable
 
 from app.core import config_live, db, instances, logs
 from app.core import backup
+from app.core import jobs
 from app.core.jobs import Registry
-from app.models import credentials, login_tokens, sessions, utc_now
+from app.models import credentials, login_tokens, mirrors, sessions, utc_now, view_links
 from app.models import api_keys
 from app.models import files
 from app.models import ai_keys, ai_models, edits, photos, presets, users
@@ -23,6 +24,9 @@ from app.models import sign_in
 from app.models import webhooks
 
 HOUR_SECONDS = 60 * 60
+# How often every mirror is brought up to date: the scheduler's own tick, so a
+# change reaches the other account within about a minute.
+MIRROR_SECONDS = jobs.TICK_SECONDS
 
 
 def purge(store: db.Store) -> tuple[str, str]:
@@ -44,6 +48,7 @@ def purge(store: db.Store) -> tuple[str, str]:
         ("expired accounts", "expired {} accounts", credentials.expire_due_accounts),
         ("sessions", "removed {} sessions", sessions.purge_expired_sessions),
         ("login tokens", "{} login links", login_tokens.purge_expired_login_tokens),
+        ("view links", "{} view links", view_links.purge_view_links),
         ("api keys", "{} keys", api_keys.purge_dead_api_keys),
         ("invite links", "{} invite links", invite_links.purge_dead_invite_links),
         ("sign-in challenges", "{} challenges", sign_in.purge_expired_challenges),
@@ -141,6 +146,14 @@ def per_scope(manager: instances.Manager, job: Callable[[db.Store], tuple[str, s
     return run
 
 
+def sync_mirrors(store: db.Store) -> tuple[str, str]:
+    """Brings every mirror in one database up to date
+    (mirrors.sync_all_mirrors). A mirror that fails keeps its error for the
+    admin screen and is tried again next time."""
+    synced, error = mirrors.sync_all_mirrors(store)
+    return f"synced {synced} mirrors", error
+
+
 def purge_instances(manager: instances.Manager, settings: config_live.Holder, logger: logs.Logger) -> tuple[str, str]:
     """Delete, for good, the instances archived longer ago than
     instances.purge_after_days (INST-34). Their rows stay, so an id is never
@@ -164,6 +177,7 @@ def register(registry: Registry, manager: instances.Manager, settings: config_li
     if logger.enabled:
         registry.register("prune-logs", HOUR_SECONDS, lambda: prune_logs(logger))
     registry.register("backup", HOUR_SECONDS, lambda: scheduled_backup(manager, settings, logger))
+    registry.register("mirrors", MIRROR_SECONDS, per_scope(manager, sync_mirrors))
     registry.register("files", HOUR_SECONDS, per_scope(manager, lambda store: sweep_files(store, settings)))
     registry.register("photos", HOUR_SECONDS, per_scope(manager, sweep_photos))
     registry.register("ai", HOUR_SECONDS, per_scope(manager, sweep_ai))

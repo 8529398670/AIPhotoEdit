@@ -411,3 +411,12 @@ def _chosen(store: Store, user_id: int, batch: Batch, image_ids: list[str]) -> l
     if not out:
         raise BatchError("pick at least one image")
     return out
+
+
+def _register() -> None:
+    from app.models.user_data import register_user_data_not_copied
+
+    register_user_data_not_copied("batches", "folders on the server's own disk: the other account adds and scans them itself")
+
+
+_register()

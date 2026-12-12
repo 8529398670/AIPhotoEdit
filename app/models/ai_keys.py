@@ -345,3 +345,14 @@ def sweep_ai(store: Store) -> int:
         return parts[0] == "use" and len(parts) == 3 and parts[2] < oldest
 
     return removed + store.delete_where(BUCKET_AI_USAGE, stale)
+
+
+def _register() -> None:
+    """A person's own AI keys are secrets and are never registered, so never
+    copied. Their allowance and use are the owner's to set, per account."""
+    from app.models.user_data import register_user_data_not_copied
+
+    register_user_data_not_copied("ai_allowance", "set by the owner for each account, and counted per account")
+
+
+_register()
